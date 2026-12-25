@@ -1,0 +1,26 @@
+name: Package public offline catalogs
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - tools/catalog_bundle.py
+      - .github/workflows/packs.yml
+permissions:
+  contents: read
+jobs:
+  bundle:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Download, verify and recheck every bundled SQLite catalog
+        run: python3 -B tools/catalog_bundle.py --fetch --deep --folder out/catalog
+      - uses: actions/upload-artifact@v4
+        with:
+          name: ClimbingBoard-offline-catalogs
+          path: out/catalog/
+          compression-level: 0
+          if-no-files-found: error
+          retention-days: 3
