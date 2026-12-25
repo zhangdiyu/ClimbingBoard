@@ -1,4 +1,4 @@
-![岩见 ClimbingBoard，离线选线、蓝牙点灯与自定义线路](docs/images/cover.jpg)
+![岩见 ClimbingBoard，离线选线、蓝牙点灯与自定义线路](https://zhangdiyu.github.io/ClimbingBoard/images/cover.jpg)
 
 # 岩见 · ClimbingBoard
 
@@ -6,13 +6,15 @@
 
 **0.3.0 测试版** · Android 8+ · 17 种墙面布局 · 11 个内置线路包
 
+**[打开图文指南 ↗](https://zhangdiyu.github.io/ClimbingBoard/)**　[找板与识别](https://zhangdiyu.github.io/ClimbingBoard/#scan) · [选线与点灯](https://zhangdiyu.github.io/ClimbingBoard/#climb) · [线路包更新](https://zhangdiyu.github.io/ClimbingBoard/#refresh)
+
 ## 第一次到岩馆，怎么认板？
 
 蓝牙名称里写了款式，岩见就能帮你缩小范围。下图中，MoonBoard 可以直接预选 Mini 2025，Tension 还需要确认 TB2 Mirror 的尺寸，Kilter 则需要对照墙上的岩点选款式。
 
 | 扫描附近的板 | 查看三块板的识别结果 | 核对 Mini 2025 和角度 |
 | :---: | :---: | :---: |
-| [![找板首页，支持扫描或按岩点外观选板](docs/images/home.png)](docs/images/home.png) | [![模拟扫描，分别显示品牌、系列或具体款式](docs/images/discovery.png)](docs/images/discovery.png) | [![MoonBoard Mini 2025 已预选，可勾选启动时自动连接](docs/images/recognition.png)](docs/images/recognition.png) |
+| [![找板首页，支持扫描或按岩点外观选板](https://zhangdiyu.github.io/ClimbingBoard/images/home.png)](https://zhangdiyu.github.io/ClimbingBoard/images/home.png) | [![模拟扫描，分别显示品牌、系列或具体款式](https://zhangdiyu.github.io/ClimbingBoard/images/discovery.png)](https://zhangdiyu.github.io/ClimbingBoard/images/discovery.png) | [![MoonBoard Mini 2025 已预选，可勾选启动时自动连接](https://zhangdiyu.github.io/ClimbingBoard/images/recognition.png)](https://zhangdiyu.github.io/ClimbingBoard/images/recognition.png) |
 
 截图来自 [Android 15 模拟器](https://github.com/zhangdiyu/ClimbingBoard/actions/runs/51716923260)，点击可看原图。上图使用应用内的模拟设备，未连接实体岩板。
 
@@ -25,7 +27,7 @@
 
 | 离线选线 | 查看岩点与连接灯控 | 复制定线 | 更新线路包 |
 | :---: | :---: | :---: | :---: |
-| [![Kilter 社区线路列表，按完攀人数排序](docs/images/list.png)](docs/images/list.png) | [![Floats Your Boat 的 15 个岩点和连接灯控按钮](docs/images/detail.png)](docs/images/detail.png) | [![选择岩点角色，保存修改后的独立线路](docs/images/editor.png)](docs/images/editor.png) | [![管理内置的 11 个线路包，可更新全部或当前包](docs/images/update.png)](docs/images/update.png) |
+| [![Kilter 社区线路列表，按完攀人数排序](https://zhangdiyu.github.io/ClimbingBoard/images/list.png)](https://zhangdiyu.github.io/ClimbingBoard/images/list.png) | [![Floats Your Boat 的 15 个岩点和连接灯控按钮](https://zhangdiyu.github.io/ClimbingBoard/images/detail.png)](https://zhangdiyu.github.io/ClimbingBoard/images/detail.png) | [![选择岩点角色，保存修改后的独立线路](https://zhangdiyu.github.io/ClimbingBoard/images/editor.png)](https://zhangdiyu.github.io/ClimbingBoard/images/editor.png) | [![管理内置的 11 个线路包，可更新全部或当前包](https://zhangdiyu.github.io/ClimbingBoard/images/update.png)](https://zhangdiyu.github.io/ClimbingBoard/images/update.png) |
 
 1. **离线选线**　进入「线路」，点顶部板型切换品牌、布局和角度。第一次打开某种布局时，岩见从安装包解压对应的数据。输入线路名或定线员，选 V 级，按完攀人数、评分或发布时间排序。
 2. **点灯**　打开线路，点「连接灯控」，确认所选板型、设备和墙面一致，在获得允许且墙面空闲时确认点灯。发送完成只表示指令已经写入，首次请核对灯位和颜色。换线、收藏和重连都不会自动点灯。
