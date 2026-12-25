@@ -6,15 +6,41 @@
 
 用一个 Android 应用在 **Kilter Board、Tension Board 和 MoonBoard** 上选线、点灯和记录训练。岩馆里没信号，也能搜索社区线路、查看岩点图和自定义线路。无需登录或安装品牌应用。
 
-**0.3.0 测试版** · Android 8+ · 17 种墙面布局 · 11 个内置线路包
+**0.4.0 测试版** · Android 8+ · 17 种墙面布局 · 11 个内置线路包
 
-**[下载安卓 APK · 165.4 MB](https://github.com/zhangdiyu/ClimbingBoard/releases/download/v0.3.0/ClimbingBoard-0.3.0.apk)** · [版本说明](https://github.com/zhangdiyu/ClimbingBoard/releases/tag/v0.3.0) · [SHA-256 校验文件](https://github.com/zhangdiyu/ClimbingBoard/releases/download/v0.3.0/ClimbingBoard-0.3.0.apk.sha256)
+**[下载安卓 APK · 165.8 MB](https://github.com/zhangdiyu/ClimbingBoard/releases/download/v0.4.0/ClimbingBoard-0.4.0.apk)** · [版本说明](https://github.com/zhangdiyu/ClimbingBoard/releases/tag/v0.4.0) · [SHA-256 校验文件](https://github.com/zhangdiyu/ClimbingBoard/releases/download/v0.4.0/ClimbingBoard-0.4.0.apk.sha256)
 
-在安卓手机上下载并打开 APK 即可安装。使用原签名的 0.1.0 和 0.2.0 可直接覆盖升级。保留旧版应用数据，避免因卸载丢失自定线路和训练记录。
+在安卓手机上下载并打开 APK 即可安装。使用原签名的 0.1.0、0.2.0 和 0.3.0 可直接覆盖升级。保留旧版应用数据，避免因卸载丢失自定线路和训练记录。
 
-**[打开图文指南 ↗](https://zhangdiyu.github.io/ClimbingBoard/)**　[找板与识别](https://zhangdiyu.github.io/ClimbingBoard/#scan) · [选线与点灯](https://zhangdiyu.github.io/ClimbingBoard/#climb) · [线路包更新](https://zhangdiyu.github.io/ClimbingBoard/#refresh) · [构建与安装](#构建与安装)
+**[打开图文指南 ↗](https://zhangdiyu.github.io/ClimbingBoard/)**　[找板与识别](https://zhangdiyu.github.io/ClimbingBoard/#scan) · [选线与点灯](https://zhangdiyu.github.io/ClimbingBoard/#climb) · [筛选与组队](https://zhangdiyu.github.io/ClimbingBoard/#crew) · [线路包更新](https://zhangdiyu.github.io/ClimbingBoard/#refresh) · [构建与安装](#构建与安装)
 
 **手边没有训练板？** 在「找板」页点「体验模拟扫描」，就能试用识别和点灯流程。模拟模式不会操作真实设备。只想看线路，直接打开「线路」即可。
+
+## 0.4.0 新功能与用法
+
+| 想做什么 | 从哪里开始 |
+| --- | --- |
+| 找板或给自己的墙定线 | 「岩馆 → 全球目录」可离线搜索、收藏 **2,351 条训练板记录**，其中有地区标记的记录覆盖 **88 个国家和地区**。同一馆可能有多块板，馆名、城市和配置请现场核对。在「找板 → 拍照创建自己的岩墙」拍照或导入照片，手动标记岩点并保存多条线路。照片墙不连接灯控。 |
+| 按岩点筛线 | 「线路 → 岩点筛选」里点选必含、避开的岩点，或框选区域，要求至少一点或所有岩点落在框内。可叠加「排除已完攀」「尝试未完攀」等本机记录条件。 |
+| 整理线路或锁屏切换 | 在线路详情点「收进合集」或「＋ 待爬」。待爬队列按布局和角度保存，最多 120 条。点「开启锁屏切线」后，系统通知可显示线路名、难度和切线按钮，具体取决于通知设置。**锁屏只切换队列，点灯需解锁后在应用前台确认。** |
+| 查看完攀视频 | 详情页「Beta 视频」可在应用内打开 Boardsesh 公开线路网页，也可搜索哔哩哔哩、YouTube 或在本机保存链接。查看网页需联网，搜索会向所选平台发送品牌、线路名和角度。视频覆盖和播放权限取决于来源。 |
+| 跟着计划训练 | 「训练 → 计划」设置组数、每组次数、次间和组间休息，可循环当前待爬队列。记录对应线路的尝试或完攀后自动前进。倒计时可跨页面继续，结束提醒在前台显示。「进步」按品牌、难度、角度和时间查看完攀率及近六周走势。 |
+
+| 指定点与框选 | 待爬与锁屏 | 本地组队 | 全球目录 |
+| :---: | :---: | :---: | :---: |
+| [![指定点与框选](https://zhangdiyu.github.io/ClimbingBoard/images/filters.png)](https://zhangdiyu.github.io/ClimbingBoard/images/filters.png) | [![待爬与锁屏](https://zhangdiyu.github.io/ClimbingBoard/images/queue.png)](https://zhangdiyu.github.io/ClimbingBoard/images/queue.png) | [![本地组队](https://zhangdiyu.github.io/ClimbingBoard/images/room.png)](https://zhangdiyu.github.io/ClimbingBoard/images/room.png) | [![全球目录](https://zhangdiyu.github.io/ClimbingBoard/images/gyms.png)](https://zhangdiyu.github.io/ClimbingBoard/images/gyms.png) |
+
+### 和伙伴共享待爬队列
+
+1. 两部手机连同一个可信 Wi-Fi 或热点。房主在 Android 版「线路 → 多人」里点「创建本地房间」，保持应用在前台。
+2. 伙伴用系统相机扫码，或用浏览器打开房间地址并输入 8 位房间码。房主逐人确认，最多接纳 8 位访客。访客无需安装应用。
+3. 访客能看到板型、角度及候选和队列中的线路名与难度，可增删、排序和推荐线路。只有房主能确认点灯。房间数据在局域网内明文传输，房主切到后台或开房满 3 小时即关闭。若岩馆 Wi-Fi 隔离客户端，可改用手机热点。
+
+### 迁移历史和导出训练
+
+- 「训练 → 数据」支持导入兼容的 CSV、JSON 本机文件，包括含 `climb_uuid`、`climbed_at` 等字段的 Kilter、Tension 历史。每条记录需有线路名或 UUID、角度、日期。核对缺省品牌、结果和预览后再合并，单文件限 4 MB。
+- 同一入口可导出或恢复 JSON 训练备份，包含训练日志、尝试、训练计划和已结束的计时训练。不包含照片墙、设备、线路库里的自定线路、收藏、合集或队列。
+- 结束并保存计时训练后，可导出或分享 TCX 文件，再点「打开 Strava 上传页」手动上传并选择攀岩。岩见不绑定品牌账号或 Strava，也不做跨设备云同步。
 
 ## 第一次到岩馆，怎么认板？
 
@@ -24,7 +50,7 @@
 | :---: | :---: | :---: |
 | [![找板首页，支持扫描或按岩点外观选板](https://zhangdiyu.github.io/ClimbingBoard/images/home.png)](https://zhangdiyu.github.io/ClimbingBoard/images/home.png) | [![模拟扫描，分别显示品牌、系列或具体款式](https://zhangdiyu.github.io/ClimbingBoard/images/discovery.png)](https://zhangdiyu.github.io/ClimbingBoard/images/discovery.png) | [![MoonBoard Mini 2025 已预选，可勾选启动时自动连接](https://zhangdiyu.github.io/ClimbingBoard/images/recognition.png)](https://zhangdiyu.github.io/ClimbingBoard/images/recognition.png) |
 
-截图来自 [Android 15 模拟器](https://github.com/zhangdiyu/ClimbingBoard/actions/runs/51716923260)，点击可看原图。上图使用应用内的模拟设备，未连接实体岩板。
+本页找板、选线和更新配图均为 **0.4.0**，来自 [Android 15 模拟器](https://github.com/zhangdiyu/ClimbingBoard/actions/runs/51743265807)，点击可看原图。上图使用应用内的模拟设备，未连接实体岩板。
 
 1. **找板**　靠近通电的训练板，点「扫描附近的板」。Android 12 及以上允许附近设备，较早的系统需开启定位和定位权限。前台扫描约 8 秒，信号强度只用于排序。
 2. **记住这块板**　点选设备，核对尺寸、岩点组和实际角度。想让岩见下次自动连接，就先勾选「启动时找板，仅有这一块时自动连接」，再点「记住这块板」。下次冷启动时，只有在前台完整扫描且只发现这一台受支持的灯控时，才会自动连接。
@@ -52,13 +78,13 @@
 | 只有品牌和编号，例如 Kilter Board#751737@3 | 按岩点与尺寸选一次。@3 代表协议版本，无法据此推断款式 |
 | 通用 Aurora 控制盒、信号冲突或多台候选 | 不会自动连接。名称与所选布局冲突时暂停点灯 |
 
-蓝牙识别来自广播名称与本机记录。建立连接会验证灯控接口，无法验证实际安装的岩点组。控制器地址变化时，即使品牌与编号相同也要重新确认。应用进入后台或蓝牙连接空闲两分钟后会断开。
+蓝牙识别来自广播名称与本机记录。0.4.0 可识别尺寸写在款式前或后的名称。同一设备在本轮扫描中给出互相冲突的身份或款式时，会隐藏该设备并暂停自动连接。建立连接会验证灯控接口，无法验证实际安装的岩点组。控制器地址变化时，即使品牌与编号相同也要重新确认。应用进入后台或蓝牙连接空闲两分钟后会断开。
 
 测角时，把手机背面贴在与板面平行的平整位置。点「采用」才会改变筛选条件，应用不会调节墙体。
 
 ## 离线包和在线更新
 
-0.3.0 测试包选用了 Boardsesh 在 2026 年 12 月 24 日（UTC）提供的 11 个公开快照，共 **905,578 条原始线路记录**。同一布局的不同尺寸共用线路包。实际可见数量取决于版本、尺寸、角度、岩点组和数据完整性。重新构建或在线更新后，数量会变化。
+0.4.0 测试包内置了 2026 年 12 月 24 日（UTC）从 Boardsesh 获取的 11 个公开快照，共 **905,578 条原始线路记录**。同一布局的不同尺寸共用线路包。实际可见数量取决于版本、尺寸、角度、岩点组和数据完整性。重新构建或在线更新后，数量会变化。
 
 | 板型 | 线路包 | 原始记录 |
 | --- | ---: | ---: |
@@ -78,7 +104,9 @@
 | Tension | TB1，TB2 Mirror 8×12、12×12、16×12，TB2 Spray 12×12、16×12 | Aurora v2 / v3 |
 | MoonBoard | 2016、Masters 2017、Masters 2019、2024，Mini 2020、Mini 2025 | 标准板和 Mini，Nordic UART / RedBear |
 
-蓝牙协议已经过自动化测试，尚未在实体训练板逐项验证。详见 [17 种布局与 6,251 条点位映射](HOLDS.md)。TB2 Spray 16×12 目前只支持中央岩点组。左右镜像只开放给 TB1 与 TB2 Mirror。MoonBoard 不支持单独的脚点角色，未实现 Pro 和要求 PIN 的灯控流程。若板面和图不符，请勿套用相近的布局。
+[17 种布局的 6,251 个点位](HOLDS.md)中，6,200 个有[岩点轮廓和安装朝向](licenses/WALLART.txt)。Kilter Original 12×14 缺少轮廓的 51 个点以圆环示意。TB2 Spray 16×12 仅覆盖中央岩点组。TB1 与 TB2 Mirror 在线路具有完整对称点位时可镜像点灯。其余情况仅支持镜像预览，恢复原图后才能点灯。
+
+蓝牙协议已做自动化测试，尚未在实体训练板逐项验证。MoonBoard 不支持单独的脚点角色，未实现 Pro 和要求 PIN 的灯控流程。若板面和图不符，请勿套用相近的布局。
 
 ## 线路和隐私
 
@@ -86,7 +114,7 @@ Climb data from Boardsesh. 数据取自 [Boardsesh 公开快照](https://github.
 
 线路库筛选已公开、可见、有对应角度统计、满足尺寸和岩点组的单帧线路。解析不完整或重复的点位会整条跳过。品牌官方应用内的私密、草稿、未同步或多帧线路不在本版范围内。解压后的文件比网络流量大，请留好存储空间。
 
-线路查询在本机完成。收藏、自定线路、已记住的设备和训练记录只保存在本机，不回传给岩馆或第三方，不会自动发布到其他平台。卸载应用或清除应用数据会删除这些记录。应用接受分享文字，只有用户主动打开外部资料或手动录入的原链接才会跳出。使用线路库和蓝牙无需外跳。
+线路查询和蓝牙操作在本机完成。收藏、照片墙、自定线路、已记住的设备和训练历史保存在本机。开房会共享上述队列和候选信息，导出、分享文件或打开第三方网页由用户发起。卸载应用或清除应用数据会删除本机记录。[全球目录来源和授权](licenses/GYMS.txt)列出了 hangtime-climbing-boards 与 GeoNames 的数据范围，部分城市按附近地名推算，MoonBoard 目录自 2026 年 5 月停更。
 
 ## 构建与安装
 
@@ -98,11 +126,11 @@ Climb data from Boardsesh. 数据取自 [Boardsesh 公开快照](https://github.
 bash build.sh
 
 # 可选，使用 Android SDK Platform-Tools 安装到已授权的测试设备
-adb install -r out/ClimbingBoard-0.3.0.apk
+adb install -r out/ClimbingBoard-0.4.0.apk
 ```
 
-- `out/ClimbingBoard-0.3.0.apk` 包含 11 个线路包，支持在线更新和真实蓝牙操作。
-- `out/ClimbingBoard-0.3.0-Preview.html` 可直接在浏览器打开，含 55 条 40° 样本线路和模拟蓝牙。
+- `out/ClimbingBoard-0.4.0.apk` 包含 11 个线路包。脚本检查签名、对齐和打包后每个线路包的 SHA-256。
+- `out/ClimbingBoard-0.4.0-Preview.html` 可直接在浏览器打开，含 55 条 40° 样本线路和模拟蓝牙。真实蓝牙、在线更新、创建本地房间和锁屏切线需使用 Android 版。
 - 脚本在 `.build/debug.jks` 生成本地测试签名。覆盖安装需要沿用原签名，更换电脑后新生成的签名不能覆盖旧版。请勿提交私钥。
 
 ## 验证
@@ -118,7 +146,8 @@ python3 tests/catalog_integration.py --offline
 python3 tests/catalog_integration.py
 ```
 
-- [Android 模拟器测试](https://github.com/zhangdiyu/ClimbingBoard/actions/workflows/android.yml) 在临时 API 35 设备上安装应用，检查无网首次启动、SQLite 查询、线路详情、编辑器和恢复联网后的更新。模拟器无法验证物理灯带。
+- `build.sh` 运行 Java 测试，覆盖蓝牙匹配、点灯编码、测角和本地房间。CI 另测回环连接。安装 Node.js 后还会运行 `tests/*Test.js` 和 `tests/ui.js`，覆盖岩点图、目录、筛线与队列、训练、文件导入、照片墙等。回环和模拟测试不能代替多人真机、实体灯带或第三方平台的端到端验证。
+- [Android 模拟器测试](https://github.com/zhangdiyu/ClimbingBoard/actions/workflows/android.yml) 在临时 API 35 设备上安装应用，检查无网首次启动、SQLite 查询、线路详情、编辑器和恢复联网后的更新。
 - [公开线路测试](https://github.com/zhangdiyu/ClimbingBoard/actions/workflows/catalog.yml) 使用应用实际的查询生成器，对 11 份 SQLite 数据检查完整性、搜索、排序、角度、布局筛选及错误帧拒绝。该测试抽查点位解析，不代表全目录逐路验证。
 - `tools/emulator.py` 是可选的旧版对照工具，只用于核对自行取得的特定厂商安装包。仓库不含厂商安装包，也不依赖它们。
 

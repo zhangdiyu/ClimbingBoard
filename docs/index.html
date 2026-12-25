@@ -69,17 +69,17 @@
 </head>
 <body id="top">
   <header>
-    <div class="bar"><strong>Android　／　0.3.0 测试版</strong><a href="https://github.com/zhangdiyu/ClimbingBoard#readme">GitHub 项目 ↗</a></div>
+    <div class="bar"><strong>Android　／　0.4.0 测试版</strong><a href="https://github.com/zhangdiyu/ClimbingBoard#readme">GitHub 项目 ↗</a></div>
     <h1 class="hero"><img width="2061" height="763" src="images/cover.jpg" alt="岩见 ClimbingBoard · 离线选线、蓝牙点灯、自定义线路"></h1>
     <div class="install">
-      <a class="download" href="https://github.com/zhangdiyu/ClimbingBoard/releases/download/v0.3.0/ClimbingBoard-0.3.0.apk">↓ 下载安卓 APK <small>165.4 MB</small></a>
+      <a class="download" href="https://github.com/zhangdiyu/ClimbingBoard/releases/download/v0.4.0/ClimbingBoard-0.4.0.apk">↓ 下载安卓 APK <small>165.8 MB</small></a>
       <span>Android 8+</span>
-      <a href="https://github.com/zhangdiyu/ClimbingBoard/releases/tag/v0.3.0">版本说明与校验</a>
+      <a href="https://github.com/zhangdiyu/ClimbingBoard/releases/tag/v0.4.0">版本说明与校验</a>
       <a lang="en" hreflang="en" href="https://github.com/zhangdiyu/ClimbingBoard/blob/main/README.en.md">English guide</a>
     </div>
   </header>
   <main>
-    <nav aria-label="使用指南"><a href="#scan">找板与识别</a><a href="#climb">选线与点灯</a><a href="#refresh">线路包更新</a></nav>
+    <nav aria-label="使用指南"><a href="#scan">找板与识别</a><a href="#climb">选线与点灯</a><a href="#crew">筛选与组队</a><a href="#refresh">线路包更新</a></nav>
     <section id="scan">
       <h2>眼前是哪一款板？</h2>
       <p>第一次来，看蓝牙名称和墙面特征。下次来，让手机认出这块板。下图使用模拟设备演示，点击截图可放大。</p>
@@ -107,7 +107,7 @@
           <a href="images/list.png"><img width="1080" height="2400" src="images/list.png" alt="按完攀人数排列的 Kilter 社区线路"></a>
         </figure>
         <figure id="detail">
-          <figcaption><span>05</span><h3>核对岩点，连接灯控</h3><p>绿圈是起点，蓝圈是手点，粉圈是终点，橙圈是脚点。确认设备和板面相符、墙面空闲且允许使用后，再手动点灯。</p></figcaption>
+          <figcaption><span>05</span><h3>核对岩点，连接灯控</h3><p>在 Kilter 上，绿色是起点，蓝色是手点，粉色是终点，橙色是脚点。确认设备和板面相符、墙面空闲且允许使用后，再手动点灯。</p></figcaption>
           <a href="images/detail.png"><img width="1080" height="2400" src="images/detail.png" alt="Floats Your Boat 的 15 个岩点和连接灯控入口"></a>
         </figure>
         <figure id="editor">
@@ -116,11 +116,30 @@
         </figure>
       </div>
     </section>
+    <section id="crew">
+      <h2>和伙伴轮流选线</h2>
+      <p>同一块板和角度共用一条待爬队列。在「训练 → 计划」设好组数和休息时间，记录尝试或完攀后即可推进计划。岩见把训练记录保存在本机。</p>
+      <div class="steps">
+        <figure id="filters">
+          <figcaption><span>07</span><h3>选择想练的岩点</h3><p>点「岩点筛选」，选择必含或要避开的岩点，也可以在墙上拖出一个框。选择「排除已完攀」就能优先看没爬过的线路。</p></figcaption>
+          <a href="images/filters.png"><img width="1080" height="2400" src="images/filters.png" alt="选择想练的岩点"></a>
+        </figure>
+        <figure id="queue">
+          <figcaption><span>08</span><h3>排好待爬顺序</h3><p>在详情页点「＋ 待爬」。打开队列可以调顺序、开启锁屏切线。锁屏只切换选中的线路，解锁并确认后才会点灯。</p></figcaption>
+          <a href="images/queue.png"><img width="1080" height="2400" src="images/queue.png" alt="排好待爬顺序"></a>
+        </figure>
+        <figure id="room">
+          <figcaption><span>09</span><h3>扫码一起排队</h3><p>房主打开「线路 → 多人」，保持应用在前台。伙伴连同一个可信 Wi-Fi 或热点，用相机扫码。房主同意后，最多 8 位访客可一起排队。</p></figcaption>
+          <a href="images/room.png"><img width="1080" height="2400" src="images/room.png" alt="扫码一起排队"></a>
+        </figure>
+      </div>
+      <p>去陌生岩馆前，可以先在「岩馆 → 全球目录」里搜城市或馆名。2,351 条记录里同一馆可能有多块板，配置以现场为准。没有对应布局时，可在找板页拍照并手动标记岩点。</p>
+    </section>
     <section id="refresh">
       <h2>出发前，更新线路库</h2>
       <p>内置 11 个 Boardsesh 公开线路包，覆盖 17 种墙面布局。全部展开需另留约 441 MB。收藏和自定线路保存在本机。</p>
       <figure class="last" id="update">
-        <figcaption><span>07</span><h3>有网时再更新</h3><p>在「线路」页点「在线更新」，可以只更新当前包，也可以一键检查全部 11 个包。应用只下载有新版的包。更新中断时，已校验的旧版仍可使用。</p></figcaption>
+        <figcaption><span>10</span><h3>有网时再更新</h3><p>在「线路」页点「在线更新」，可以只更新当前包，也可以一键检查全部 11 个包。应用只下载有新版的包。更新中断时，已校验的旧版仍可使用。</p></figcaption>
         <a href="images/update.png"><img width="1080" height="2400" src="images/update.png" alt="更新全部线路包或只更新当前线路包"></a>
       </figure>
     </section>
