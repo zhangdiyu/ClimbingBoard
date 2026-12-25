@@ -55,13 +55,25 @@ jobs:
         run: |
           set -euo pipefail
           avd="climbing_smoke_${GITHUB_RUN_ID}_${GITHUB_RUN_ATTEMPT}"
-          printf 'no\n' | avdmanager create avd --name "$avd" --package "$IMAGE" --device pixel_6
+          export ANDROID_USER_HOME="$RUNNER_TEMP/climbing-android"
+          export ANDROID_EMULATOR_HOME="$ANDROID_USER_HOME"
+          export ANDROID_AVD_HOME="$ANDROID_USER_HOME/avd"
+          mkdir -p "$ANDROID_AVD_HOME"
+          location="$ANDROID_AVD_HOME/$avd.avd"
+          avdmanager create avd --name "$avd" --package "$IMAGE" --device pixel_6 --path "$location" <<< no
+          test -s "$location/config.ini"
+          if [[ ! -s "$ANDROID_AVD_HOME/$avd.ini" ]]; then
+            printf 'avd.ini.encoding=UTF-8\npath=%s\ntarget=android-35\n' "$location" > "$ANDROID_AVD_HOME/$avd.ini"
+          fi
+          emulator -list-avds | grep -Fx "$avd"
           adb start-server
           emulator -avd "$avd" -port 5554 -no-window -no-boot-anim -no-snapshot -no-audio \
             -accel on -gpu swiftshader -cores 2 -memory 3072 -camera-back none -camera-front none \
             > "$RUNNER_TEMP/avd.log" 2>&1 &
           emu_pid=$!
           trap 'kill "$emu_pid" 2>/dev/null || true' EXIT
+          sleep 5
+          kill -0 "$emu_pid" || { tail -n 35 "$RUNNER_TEMP/avd.log"; exit 1; }
           args=()
           if [[ "$DOWNLOAD" == "true" ]]; then args+=(--download); fi
           python3 -u tools/emulator_smoke.py "${args[@]}" || {
