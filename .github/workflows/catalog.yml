@@ -12,8 +12,8 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 12
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
         with:
           persist-credentials: false
       - name: Check public Kilter, Tension and MoonBoard snapshots
-        run: python3 tools/check_catalog.py --all-layouts --samples 5
+        run: python3 tests/catalog_integration.py
