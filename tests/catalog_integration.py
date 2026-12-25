@@ -54,18 +54,55 @@ const configs=Object.entries(window.WALLS).map(([key,w])=>{
 });
 console.log(JSON.stringify({configs, examples:window.EXAMPLES}));
 """
-PARSE_ROWS = """
+PARSE_ROWS = r"""
 const fs=require('node:fs');
 global.window={};
 require('./assets/holds.js');
-const groups=JSON.parse(fs.readFileSync(0,'utf8'));
+const {offline,groups}=JSON.parse(fs.readFileSync(0,'utf8'));
+// Independently check token boundaries and lookups. A recognized bad frame is
+// allowed in a live catalog only when the production parser rejects it in full.
+function inspect(frame,w,positions) {
+    if(typeof frame!=='string' || !frame || frame.length>12000) return 'invalid-length';
+    const tokens=frame.match(/p[1-9]\d*r[1-9]\d*/g);
+    if(!tokens || tokens.join('')!==frame) return 'malformed-frame';
+    const seen=new Set(), expected=[];
+    for(const token of tokens) {
+        const [id,code]=token.slice(1).split('r');
+        const hold=positions.get(id), role=w.roles[code];
+        if(!hold) return 'unmapped-placement';
+        if(!role) return 'unknown-role';
+        if(seen.has(id)) return 'duplicate-placement';
+        seen.add(id);
+        expected.push({id,role,led:hold.led});
+    }
+    return expected;
+}
+let passed=0,total=0;
 for(const [key,frames] of Object.entries(groups)) {
     const w=window.WALLS[key];
-    const valid=frames.map(frame=>w.parse(frame)).filter(holds=>holds && holds.length &&
-       holds.every(h=>w.sets.includes(h.set)&&Number.isInteger(h.led)&&h.led>=0));
-    console.log(key+' decoded '+valid.length+'/'+frames.length);
-    if(!valid.length || valid.length!==frames.length) process.exitCode=1;
+    const positions=new Map(w.holds.map(h=>[h.id,h]));
+    let valid=0;
+    const rejected={};
+    for(const frame of frames) {
+        const expected=inspect(frame,w,positions);
+        const actual=w.parse(frame);
+        if(typeof expected==='string') {
+            if(actual!==null) throw Error(key+' did not reject '+expected);
+            rejected[expected]=(rejected[expected]||0)+1;
+            continue;
+        }
+        if(!actual || actual.length!==expected.length || !actual.every((h,i)=>
+            h.id===expected[i].id && h.led===expected[i].led && h.role===expected[i].role &&
+            w.sets.includes(h.set) && Number.isInteger(h.led) && h.led>=0))
+            throw Error(key+' failed to decode an independently verified frame');
+        valid++;
+    }
+    passed+=valid;
+    total+=frames.length;
+    console.log(key+' decoded '+valid+'/'+frames.length+' rejected '+JSON.stringify(rejected));
+    if(!frames.length || valid*100 < frames.length*(offline ? 100 : 95)) process.exitCode=1;
 }
+console.log('Valid '+passed+'/'+total+', fully rejected '+(total-passed));
 """
 
 def executable(name):
@@ -221,7 +258,7 @@ def main():
                         check_wall(folder,db,cfg,decoded)
                         if offline:
                             offline_edges(folder,db,cfg)
-    subprocess.run(['node','-e',PARSE_ROWS],cwd=ROOT,input=json.dumps(decoded),
+    subprocess.run(['node','-e',PARSE_ROWS],cwd=ROOT,input=json.dumps({'offline':offline,'groups':decoded}),
                    text=True,check=True)
     print('Verified 11 catalogs and 17 wall configurations', '(local samples)' if offline else '(public snapshots)')
 

@@ -4,6 +4,13 @@ on:
   push:
     paths:
       - tools/check_catalog.py
+      - tests/catalog_integration.py
+      - tests/HoldsTest.js
+      - src/cn/climbingboard/SnapshotQuery.java
+      - src/cn/climbingboard/SnapshotStore.java
+      - assets/catalog.js
+      - assets/holds.js
+      - assets/examples.js
       - .github/workflows/catalog.yml
 permissions:
   contents: read
@@ -15,5 +22,9 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+      - name: Verify every bundled placement and offline example
+        run: |
+          node tests/HoldsTest.js
+          python3 tests/catalog_integration.py --offline
       - name: Check public Kilter, Tension and MoonBoard snapshots
         run: python3 tests/catalog_integration.py
