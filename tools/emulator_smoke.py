@@ -14,7 +14,7 @@ from zipfile import ZipFile
 
 PACKAGE = "cn.climbingboard"
 SERIAL = "emulator-5554"
-APK = Path("out/ClimbingBoard-0.4.0.apk")
+APK = Path("out/ClimbingBoard-0.4.1.apk")
 SCREENS = Path("out/screens")
 DUMP = "/data/local/tmp/climbingboard-smoke.xml"
 
@@ -181,6 +181,79 @@ def back():
     time.sleep(0.6)
 
 
+
+def exercise_filter(pid):
+    # Pixel 6 viewport at density 432. Drag across the middle of the board diagram.
+    wait(pid, "框选", tap=True)
+    shell("input", "swipe", "260", "1160", "752", "1540", "450")
+    wait(pid, "经过框内", "至少一点在框内")
+    wait(pid, "应用筛选", tap=True)
+    wait(pid, "已筛选")
+    wait(pid, "已显示 30 条", timeout=75, catalog=True)
+    wait(pid, "经过框内", tap=True)
+    wait(pid, "岩点筛选")
+    wait(pid, "已显示 30 条", timeout=75, catalog=True)
+    print("PASS  Touch rectangle, query real SQLite pack and reset")
+
+
+def exercise_training(pid):
+    # The disposable device holds one public climb in its queue. Persist a
+    # real plan, kill the process and resume directly from the Training tab.
+    wait(pid, "训练", tap=True, bottom=True)
+    wait(pid, "计划", tap=True)
+    wait(pid, "新建训练计划", tap=True)
+    wait(pid, "循环当前待爬队列")
+    wait(pid, "保存并开始", tap=True)
+    wait(pid, "查看本次线路")
+    capture(pid, "plan")
+    shell("am", "force-stop", PACKAGE)
+    pid = start()
+    wait(pid, "扫描附近的板", timeout=60)
+    wait(pid, "训练", tap=True, bottom=True)
+    wait(pid, "计划", tap=True)
+    wait(pid, "查看本次线路", tap=True)
+    wait(pid, "连接灯控")
+    shell("input", "swipe", "65", "1880", "65", "1010", "400")
+    wait(pid, "尝试 +1", tap=True)
+    wait(pid, "训练", tap=True, bottom=True)
+    wait(pid, "进步", tap=True)
+    wait(pid, "训练走势")
+    capture(pid, "progress")
+    back()
+    wait(pid, "计划", tap=True)
+    wait(pid, "第 2/4 次")
+    wait(pid, "休息计时", tap=True)
+    wait(pid, "1 分钟", tap=True)
+    wait(pid, "暂停", tap=True)
+    wait(pid, "已暂停")
+    wait(pid, "回到训练", tap=True)
+    wait(pid, "结束并保存训练", tap=True)
+    wait(pid, "完成 1 / 16 次")
+    wait(pid, "导出 TCX")
+    back()
+    print("PASS  Saved plan, direct cold-start queue resume, logged attempt, progress, timer, workout and TCX entry")
+    return pid
+
+
+def exercise_host(pid):
+    # Use only the emulator's virtual LAN. Never store the invitation or take
+    # a screenshot while the room is open.
+    wait(pid, "多人", tap=True)
+    wait(pid, "创建本地房间", tap=True)
+    try:
+        wait(pid, "等待伙伴加入", "扫码加入本地房间", "房间成员", timeout=22)
+    except RuntimeError:
+        raise RuntimeError("Failed to start the host on the virtual Wi-Fi network") from None
+    back()
+    shell("input", "keyevent", "KEYCODE_HOME")
+    time.sleep(1)
+    ensure(start() == pid, "Host process exited unexpectedly")
+    wait(pid, "多人", tap=True)
+    wait(pid, "创建本地房间")
+    back()
+    print("PASS  Created Android LAN room, backgrounding closed the room")
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--update", "--download", action="store_true", help="Also check all 11 packages online")
@@ -200,7 +273,7 @@ def main():
         wait(pid, "岩点筛选", tap=True)
         wait(pid, "必含")
         capture(pid, "filters")
-        back()
+        exercise_filter(pid)
         wait(pid, "多人", tap=True)
         wait(pid, "创建本地房间")
         capture(pid, "room")
@@ -214,7 +287,16 @@ def main():
         wait(pid, "队列", tap=True)
         wait(pid, "开启锁屏切线")
         capture(pid, "queue")
+        shell("pm", "grant", PACKAGE, "android.permission.POST_NOTIFICATIONS")
+        wait(pid, "开启锁屏切线", tap=True)
+        time.sleep(1)
+        ensure("session.queue" in shell("dumpsys", "notification") and
+               PACKAGE in shell("cmd", "notification", "list"), "Queue notification missing")
+        wait(pid, "队列", tap=True)
+        wait(pid, "关闭锁屏切线", tap=True)
+        ensure(PACKAGE not in shell("cmd", "notification", "list"), "Notification was not cancelled")
         back()
+        print("PASS  Posted and cancelled queue notification on Android 15")
         wait(pid, "复制定线", tap=True)
         wait(pid, "起点")
         capture(pid, "editor")
@@ -238,6 +320,9 @@ def main():
         wait(pid, "全部检查完成", timeout=300, catalog=True)
         wait(pid, "已显示 30 条", timeout=75, catalog=True)
         print("PASS  All online updates checked and the catalog is still usable")
+    wait_network(True)
+    exercise_host(pid)
+    pid = exercise_training(pid)
     wait(pid, "岩馆", tap=True, bottom=True)
     wait(pid, "全球目录", tap=True)
     wait(pid, "搜索全球岩馆", "搜馆名、城市", "全部")

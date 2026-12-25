@@ -140,13 +140,16 @@ for(const name of ['pointermove','pointerup','pointercancel'])document.addEventL
 });
 
 let desk={queue:[],groups:[]},playing=false,locked=false,lockId='';
-const deskKey=()=>'cb.desk.v1.'+p.layout+'.'+p.angle;
+const deskKey=(profile=p)=>'cb.desk.v1.'+profile.layout+'.'+profile.angle;
 const ixOf=(list,id)=>list.findIndex(x=>String(x.id)===String(id));
+function savedDesk(profile){
+  const data=read(deskKey(profile),{})||{},wall=WALLS[profile.layout];
+  const local=new Map(stored.filter(r=>r.custom&&same(r,profile)).map(r=>[r.id,r]));
+  const clean=a=>Array.isArray(a)?a.map(r=>r?.custom?local.get(r.id):r).filter(r=>r&&r.id&&wall.parse(r.frames)):[];
+  return {queue:clean(data.queue),groups:Array.isArray(data.groups)?data.groups.map(g=>({name:g.name,list:clean(g.list)})):[]};
+}
 function readDesk(){
-  const data=read(deskKey(),{});
-  const local=new Map(stored.filter(r=>r.custom&&same(r,p)).map(r=>[r.id,r]));
-  const clean=a=>Array.isArray(a)?a.map(r=>r?.custom?local.get(r.id):r).filter(r=>r&&r.id&&w.parse(r.frames)):[];
-  desk={queue:clean(data.queue),groups:Array.isArray(data.groups)?data.groups.map(g=>({name:g.name,list:clean(g.list)})):[]};
+  desk=savedDesk(p);
   playing=false;
 }
 function refreshSavedRoutes(){
@@ -170,8 +173,19 @@ function roomState(){
   return {title:names[p.brand]+' · '+layoutBy(p.layout).title+' '+p.angle+'°',queue:desk.queue.map(digest),
     choices:rows.slice(0,120).map(digest),current:focus?String(focus.id):''};
 }
-function trainingQueue(){return p?desk.queue.map(r=>({...digest(r),brand:p.brand,layout:p.layout,angle:p.angle})):[];}
-function trainingOpen(id){
+function trainingQueue(profile){
+  // The training tab can be the first screen opened after a process restart.
+  // Read the saved queue without selecting a device or triggering navigation.
+  const wall=p||profile||read(lastKey,null);
+  if(!valid(wall))return [];
+  const list=p?desk.queue:savedDesk(wall).queue;
+  return list.map(r=>({id:String(r.id),name:r.name,grade:fmtGrade(r,wall.brand),
+    brand:wall.brand,layout:wall.layout,angle:wall.angle}));
+}
+function trainingOpen(id,profile){
+  if(!p && valid(profile) && ixOf(trainingQueue(profile),id)>=0)
+    enter({brand:profile.brand,layout:profile.layout,angle:profile.angle});
+  if(profile && (!p || !same(profile,p) || profile.brand!==p.brand))return false;
   const r=desk.queue[ixOf(desk.queue,id)];
   if(!r||sending||edit||!p)return false;
   closeSheet();stop();tab='routes';openItem(r,true);return true;
@@ -739,11 +753,18 @@ function action(a,v){
   }
 }
 function reopen(r){
-  if(!valid(r)||!WALLS[r.layout].parse(r.frames))return toast('记录的布局或点位不可用');
+  if(!valid(r))return toast('记录的布局或点位不可用');
+  // A log entry keeps its original snapshot. Reopening must not put stale
+  // holds back into a group, the queue or the editor under the same ID.
+  const current=r.custom?stored.find(t=>t.custom&&t.id===r.id&&t.brand===r.brand&&same(t,r)):r;
+  if(!current)return toast('这条自定义线路已删除或未保存在本机，训练记录仍保留');
+  if(!WALLS[r.layout].parse(current.frames))return toast('记录的布局或点位不可用');
+  const changed=current.name!==r.name||current.frames!==r.frames||current.grade!==r.grade;
   enter({brand:r.brand,layout:r.layout,angle:r.angle});
-  const {mirrored:flip,...original}=r;
+  const {mirrored:flip,...original}={...current,mirrored:r.mirrored};
   openItem(original);
   if(flip&&canMirror())action('mirror');
+  if(changed)toast('这条自定义线路已修改，现显示当前版本');
 }
 document.addEventListener('click',e=>{
   if(!edit||tab!=='routes'||modal||!e.target.closest('#problemMap'))return;

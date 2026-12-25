@@ -158,7 +158,7 @@
     tick();
   }
   function advance(a,now=Date.now()) {
-    const next={...a,step:Math.min(a.step+1,total(a))};
+    const next={...a,step:Math.min(a.step+1,total(a)),undo:null};
     const delay=next.step===total(next)?0:next.step%a.plan.reps===0?a.plan.break:a.plan.rest;
     return {active:next,timer:timerAt(delay,now)};
   }
@@ -169,7 +169,21 @@
     if (q && (!ref || q.id!==String(ref.id) ||
         (a.profile && (a.profile.brand!==record.brand || a.profile.angle!==record.angle ||
           (ref.layout && a.profile.layout!==ref.layout))))) return;
-    save({...state,...advance(a)});
+    const next=advance(a);
+    const last=record.tries[record.tries.length-1];
+    next.active.undo={id:record.id,count:record.tries.length,at:last.at,sent:last.sent};
+    if (next.timer) next.timer.fromAttempt=true;
+    save({...state,...next});
+  }
+  // Undo only the attempt responsible for the latest automatic step. A
+  // later manual advance or a separate rest timer has its own lifetime.
+  function afterUndo(previous) {
+    const a=state.active, marker=a?.undo;
+    const last=previous.tries[previous.tries.length-1];
+    if (!marker || !last || marker.id!==previous.id || marker.count!==previous.tries.length ||
+        marker.at!==last.at || marker.sent!==last.sent || !a.step) return;
+    save({...state,active:{...a,step:a.step-1,undo:null},
+      timer:state.timer?.fromAttempt ? null : state.timer});
   }
   function plan() {
     const a=state.active;
@@ -189,7 +203,7 @@
       (presets||'<p class="note">设置组数、次数和休息时间，训练时可以依次打开待爬队列的线路。</p>'));
   }
   const describe = p => `${p.sets} 组 × ${p.reps} 次 · 次间 ${p.rest} 秒 · 组间 ${p.break} 秒`;
-  const queue = () => (window.Routes?.trainingQueue?.()||[]).map(q=>({
+  const queue = profile => (window.Routes?.trainingQueue?.(profile)||[]).map(q=>({
     id:String(q.id),name:String(q.name),brand:q.brand,layout:q.layout,angle:q.angle
   }));
   function editor(id) {
@@ -395,7 +409,10 @@
         continue;
       }
       const local=records[i];
-      if (imported.backup && (local.brand!==r.brand || local.angle!==r.angle || local.route?.id!==r.route?.id)) {
+      const left=local.route||local.source, right=r.route||r.source;
+      if (imported.backup && (local.brand!==r.brand || local.angle!==r.angle ||
+          left?.id!==right?.id || !!left?.mirrored!==!!right?.mirrored ||
+          (local.route && r.route && local.route.layout!==r.route.layout))) {
         throw Error('同一记录的板型或角度有冲突，未合并。');
       }
       const tries=local.tries.slice(), remaining=new Map();
@@ -407,6 +424,7 @@
         else { tries.push(t); added++; }
       }
       records[i]={...local,tries:tries.sort((a,b)=>a.at-b.at)};
+      if (imported.backup && !local.route && r.route) records[i].route=r.route;
     }
     return {records,newLines,added,duplicates};
   }
@@ -509,8 +527,8 @@
         case 'open': {
           const q=a && target(a);
           closeSheet();
-          const match=q && queue().some(r=>r.id===q.id && r.brand===q.brand && r.layout===q.layout && r.angle===q.angle);
-          if (!match || !window.Routes?.trainingOpen?.(q.id)) toast('队列或板型已变更，请重新选线。');
+          const match=q && queue(a.profile).some(r=>r.id===q.id && r.brand===q.brand && r.layout===q.layout && r.angle===q.angle);
+          if (!match || !window.Routes?.trainingOpen?.(q.id,a.profile)) toast('队列或板型已变更，请重新选线。');
           return;
         }
         case 'end':return finish();
@@ -526,12 +544,12 @@
         }
         case 'pause': {
           const ms=left(t);
-          if (ms && save({...state,timer:t.pause?{end:Date.now()+ms,pause:0}:{end:t.end,pause:ms}})) rest();
+          if (ms && save({...state,timer:t.pause?{...t,end:Date.now()+ms,pause:0}:{...t,pause:ms}})) rest();
           return;
         }
         case 'extend': {
           const ms=Math.min(3600000,left(t)+30000);
-          if (t && save({...state,timer:{pause:t.pause?ms:0,end:Date.now()+ms}})) rest();
+          if (t && save({...state,timer:{...t,pause:t.pause?ms:0,end:Date.now()+ms}})) rest();
           return;
         }
         case 'clear':if (save({...state,timer:null})) a?plan():closeSheet(); return;
@@ -550,7 +568,7 @@
       }
     } catch (e) { toast(e.message||'无法处理训练数据，请重新打开。'); }
   }
-  window.Training={toolbar,action,afterAttempt,onFile,
+  window.Training={toolbar,action,afterAttempt,afterUndo,onFile,
     model:{stats,advance,left,tcx,parseFile,combine,parseDate,validRecord}};
   window.addEventListener?.('storage',e=>{if (e.key===KEY || e.key===null) { load(); tick(); }});
   document.addEventListener('visibilitychange',()=>{ if (!document.hidden) { load(); tick(); } });

@@ -6,6 +6,12 @@ on:
         description: Check for updates to all 11 packages after the offline test
         type: boolean
         default: true
+      published:
+        description: Install the signed public APK for the checked-out version after testing the sources
+        type: boolean
+        default: false
+  release:
+    types: [published]
   push:
     paths:
       - .github/workflows/android.yml
@@ -13,6 +19,7 @@ on:
       - tools/catalog_bundle.py
       - build.sh
       - AndroidManifest.xml
+      - 'tests/**'
       - 'assets/**'
       - 'src/**'
       - 'res/**'
@@ -23,7 +30,7 @@ permissions:
 jobs:
   smoke:
     runs-on: ubuntu-24.04
-    timeout-minutes: 16
+    timeout-minutes: 21
     env:
       IMAGE: system-images;android-35;google_apis;x86_64
       BUILD_TOOLS: 36.1.0
@@ -51,12 +58,28 @@ jobs:
         shell: bash
         run: |
           REFRESH_PACKS=1 bash build.sh
-          test -s out/ClimbingBoard-0.4.0.apk
+          test -s out/ClimbingBoard-0.4.1.apk
+      - name: Verify the published package for a release check
+        if: github.event_name == 'release' || inputs.published
+        env:
+          RELEASE_TAG: ${{ github.event.release.tag_name }}
+        run: |
+          set -euo pipefail
+          apk="$(basename "$(find out -name 'ClimbingBoard-*.apk' -print -quit)")"
+          version="${apk#ClimbingBoard-}"
+          tag="v${version%.apk}"
+          test -z "$RELEASE_TAG" || test "$tag" = "$RELEASE_TAG"
+          cd out
+          for file in "$apk" "$apk.sha256"; do
+            curl --proto '=https' -fsSL --retry 3 "https://github.com/$GITHUB_REPOSITORY/releases/download/$tag/$file" -o "$file"
+          done
+          test "$(cut -d' ' -f1 "$apk.sha256")" = "$(sha256sum "$apk" | cut -d' ' -f1)"
+          "$ANDROID_HOME/build-tools/$BUILD_TOOLS/apksigner" verify --print-certs "$apk" | grep -F 'certificate SHA-256 digest: 230b5ace17c85f49725065446a3547556446baccab17704d493d7ab0c9b9df2c'
       - name: Exercise the WebView on a new API 35 AVD
         shell: bash
         env:
           CI_HOSTED: ${{ runner.environment }}
-          DOWNLOAD: ${{ github.event_name == 'push' || inputs.download }}
+          DOWNLOAD: ${{ github.event_name != 'workflow_dispatch' || inputs.download }}
         run: |
           set -euo pipefail
           avd="climbing_smoke_${GITHUB_RUN_ID}_${GITHUB_RUN_ATTEMPT}"

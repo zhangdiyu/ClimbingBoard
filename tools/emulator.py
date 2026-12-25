@@ -67,12 +67,12 @@ def prepare(tools, folder, temp):
                     paths.append(apk)
                 apps[spec["package"]] = paths
                 print(f"通过  {name}  共 {len(paths)} 个 APK")
-    local = folder / "ClimbingBoard-0.4.0.apk"
+    local = folder / "ClimbingBoard-0.4.1.apk"
     if local.is_file():
         # 本地编译的助手可能由不同的开发密钥签名，只验证签名有效性和应用标识。
         apk = temp / local.name
         shutil.copyfile(local, apk)
-        spec = dict(package="cn.climbingboard", versionCode="4", version="0.4.0")
+        spec = dict(package="cn.climbingboard", versionCode="5", version="0.4.1")
         check_apk(tools, apk, spec, "base")
         apps[spec["package"]] = [apk]
         print(f"通过  {local.name}  本地构建，未固定证书")

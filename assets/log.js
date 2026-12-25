@@ -324,7 +324,8 @@
       tries.pop();
     } else tries.push({at:Date.now(),sent:act==='log-send'});
     if (!write(items.map(x=>x===r ? {...r,tries} : x))) return;
-    if (act!=='log-undo') window.Training?.afterAttempt(r);
+    if (act==='log-undo') window.Training?.afterUndo(r);
+    else window.Training?.afterAttempt({...r,tries});
     moved = act==='log-undo' ? '' : r.id;
     render();
     toast(act==='log-undo' ? '已撤销最近一次' : act==='log-send' ? '已记一次完攀' : '已记一次尝试');
@@ -346,11 +347,18 @@
   // Keep the exact problem version, including mirror state, for offline replay.
   function record(route,grade,sent) {
     refresh();
-    const old=items.find(x=>x.route && x.route.id===route.id && x.route.layout===route.layout &&
-      x.angle===route.angle && x.route.frames===route.frames && !!x.route.mirrored===!!route.mirrored);
-    const entry=old || {id:Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10),
+    const matches=x=>x.brand===route.brand && x.angle===route.angle &&
+      !!(x.route||x.source)?.mirrored===!!route.mirrored;
+    const saved=items.find(x=>matches(x) && x.route && x.route.id===route.id &&
+      x.route.layout===route.layout && x.route.frames===route.frames);
+    // An imported ascent may only have a catalog UUID. Attach the diagram
+    // on first replay without matching unrelated climbs by name.
+    const old=saved || items.find(x=>matches(x) && !x.route && x.source?.id && x.source.id===route.id);
+    const title=route.name.slice(0,90)+(route.mirrored?' · 镜像':'');
+    const entry=old ? {...old,route:old.route||route,grade:old.grade||grade,
+      name:old.name===old.source?.id?title:old.name} : {id:Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10),
       brand:route.brand,angle:route.angle,route,grade,url:'',tries:[],
-      name:route.name.slice(0,90)+(route.mirrored?' · 镜像':'')};
+      name:title};
     const updated={...entry,tries:[...entry.tries,{at:Date.now(),sent}]};
     if(!validItem(updated))return toast('线路记录信息不完整，未保存');
     if(!write([updated,...items.filter(i=>i!==old)]))return;
