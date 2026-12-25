@@ -75,3 +75,28 @@ assert.equal(walls.mm20.parse('p123r44')[0].coord, 'B12');
 assert.equal(walls.mm20.parse('p123r44')[0].led, 12);
 assert.equal(total, 6251);
 console.log('Verified '+Object.keys(walls).length+' layouts and '+total+' placement-to-LED mappings.');
+
+// Read all Kilter alias groups (including mixed snapshots), but always write
+// the layout's native codes. Check the actual editor and light packet paths.
+const model=require('./ui').setup().ctx.Routes.model;
+const names=['start','hand','finish','foot'];
+for (const [key,w] of Object.entries(walls)) {
+  const kilter=key.startsWith('k');
+  const preferred=w.rows || key==='kh' ? 42 : kilter ? 12 : 1;
+  const first=w.holds.slice(0,w.rows ? 3 : 4);
+  const encode=bases=>first.map((h,i)=>'p'+h.id+'r'+(bases[i%bases.length]+i)).join('');
+  const canonical=encode([preferred]);
+  const samples=kilter ? [[12],[20],[24],[28],[32],[42],[12,20,42],[24,28,32,42]] : w.rows ? [[42]] : [[1],[5]];
+  for (const bases of samples) {
+    const seq=w.parse(encode(bases));
+    assert.deepEqual(seq,first.map((h,i)=>({...h,role:names[i]})),key+' '+bases);
+    assert.equal(model.frame(w,seq),canonical,key+' preferred encoding');
+    const packet=JSON.parse(JSON.stringify(model.payload(w,seq)));
+    assert.deepEqual(packet,first.map((h,i)=>({led:h.led,role:names[i],...(w.rows?{rows:w.rows}:{})})));
+  }
+  const prefix='p'+first[0].id+'r';
+  const invalid=kilter ? [1,5,11,16,19,36,37,38,39,40,41,46] : w.rows ? [1,5,12,15,20,23,45] : [12,15,20,23,42,45];
+  for(const code of invalid) assert.equal(w.parse(prefix+code),null,key+' unexpected role '+code);
+  if(kilter) assert.equal(w.parse(prefix+'12'+prefix+'22'),null,'a repeated hold stays invalid across aliases');
+}
+console.log('Kilter aliases verified: all 6 groups, mixed roles, preferred frame encoding and unchanged LED payloads.');

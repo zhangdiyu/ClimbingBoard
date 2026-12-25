@@ -29,8 +29,7 @@ let q='',grade='',sort='popular',focus=null,picks=[],edit=null,history=[],brush=
 let stored=read(key,[]);if(!Array.isArray(stored))stored=[];
 function remember(next){if(!write(key,next))return false;stored=next;return true;}
 function frame(w,choices){
-  const codes={};for(const [id,role] of Object.entries(w.roles))if(!codes[role])codes[role]=id;
-  return choices.map(x=>'p'+x.id+'r'+codes[x.role]).join('');
+  return choices.map(x=>'p'+x.id+'r'+w.roleCodes[x.role]).join('');
 }
 function mirroredPicks(w,seq){
   const map=new Map(w.holds.map(h=>[h.id,h]));

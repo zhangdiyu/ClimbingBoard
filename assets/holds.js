@@ -25,13 +25,16 @@
 
   function register(key, wall, stride, data) {
     const moon = !!wall.rows;
-    const bases = moon ? [42] : key[0] === 't' ? [1, 5] : key === 'kh' ? [42] : [12, 42];
-    const roles = {};
+    // Accept legacy Kilter role aliases on both layouts. The first base
+    // is the layout's preferred encoding, independent of numeric key order.
+    const bases = moon ? [42] : key[0] === 't' ? [1, 5] : key === 'kh' ? [42, 12, 20, 24, 28, 32] : [12, 20, 24, 28, 32, 42];
+    const roles = {}, roleCodes = {};
+    const names = moon ? ['start','hand','finish'] : ['start','hand','finish','foot'];
     for (const base of bases) {
-      roles[base] = 'start';
-      roles[base + 1] = 'hand';
-      roles[base + 2] = 'finish';
-      if (!moon) roles[base + 3] = 'foot';
+      names.forEach((role,i) => {
+        roles[base+i] = role;
+        if (base === bases[0]) roleCodes[role] = base+i;
+      });
     }
     const holds = [], positions = new Map();
     for (let i = 0; i < data.length; i += stride) {
@@ -54,7 +57,7 @@
       positions.set(hold.id, hold);
       holds.push(hold);
     }
-    walls[key] = {...wall, roles, holds, parse: frame => decode(frame, positions, roles)};
+    walls[key] = {...wall, roles, roleCodes, holds, parse: frame => decode(frame, positions, roles)};
   }
 
   register("ko", {"layoutId":1,"sizeId":10,"sets":[1,20],"width":144,"height":156,"edgeLeft":0,"edgeRight":144,"edgeBottom":0,"edgeTop":156}, 10,

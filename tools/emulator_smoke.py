@@ -15,7 +15,7 @@ from zipfile import ZipFile
 
 PACKAGE = "cn.climbingboard"
 SERIAL = "emulator-5554"
-APK = Path("out/ClimbingBoard-0.4.1.apk")
+APK = Path("out/ClimbingBoard-0.4.2.apk")
 SCREENS = Path("out/screens")
 DUMP = "/data/local/tmp/climbingboard-smoke.xml"
 
@@ -217,7 +217,7 @@ def exercise_training(pid, upgrade):
     shell("am", "force-stop", PACKAGE)
     if upgrade:
         print(adb("install", "-r", str(APK), timeout=180))
-        ensure("versionName=0.4.1" in shell("dumpsys", "package", PACKAGE), "Failed to upgrade")
+        ensure("versionName=0.4.2" in shell("dumpsys", "package", PACKAGE), "Failed to upgrade")
         print("PASS  Installed the original signed upgrade over 0.4.0 without deleting its data")
     pid = start()
     wait(pid, "扫描附近的板", timeout=60)

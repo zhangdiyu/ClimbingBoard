@@ -62,11 +62,7 @@ const configs=Object.entries(window.WALLS).map(([key,w])=>{
 });
 console.log(JSON.stringify({configs, examples:window.EXAMPLES}));
 """
-PARSE_ROWS = r"""
-const fs=require('node:fs');
-global.window={};
-require('./assets/holds.js');
-const {offline,groups}=JSON.parse(fs.readFileSync(0,'utf8'));
+INSPECT_FRAME = r"""
 // Independently check token boundaries and lookups. A recognized bad frame is
 // allowed in a live catalog only when the production parser rejects it in full.
 function inspect(frame,w,positions) {
@@ -85,6 +81,13 @@ function inspect(frame,w,positions) {
     }
     return expected;
 }
+"""
+PARSE_ROWS = r"""
+const fs=require('node:fs');
+global.window={};
+require('./assets/holds.js');
+const {offline,groups}=JSON.parse(fs.readFileSync(0,'utf8'));
+""" + INSPECT_FRAME + r"""
 let passed=0,total=0;
 for(const [key,frames] of Object.entries(groups)) {
     const w=window.WALLS[key];

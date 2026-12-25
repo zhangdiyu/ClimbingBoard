@@ -33,7 +33,7 @@ s=re.sub(r'<script src="([\w-]+\.js)"></script>',inline_script,s)
 if '<script src=' in s or '<link rel="stylesheet"' in s:raise ValueError('Missing inline resource')
 Path(sys.argv[1]).write_text(s)
 PY
-cp "$T/assets/index.html" "$OUT/ClimbingBoard-0.4.1-Preview.html"
+cp "$T/assets/index.html" "$OUT/ClimbingBoard-0.4.2-Preview.html"
 if command -v node >/dev/null; then
   for f in assets/*.js; do node --check "$f"; done
   for test_file in tests/*Test.js; do node "$test_file"; done
@@ -61,7 +61,7 @@ zipalign -f -p 4 "$T/base.apk" "$T/unsigned.apk"
 if [[ ! -e "$B/debug.jks" ]]; then
   keytool -genkeypair -noprompt -keystore "$B/debug.jks" -alias debug -keyalg RSA -keysize 3072 -validity 3650 -storepass android -keypass android -dname 'CN=ClimbingBoard Local Test'
 fi
-APK="$OUT/ClimbingBoard-0.4.1.apk"
+APK="$OUT/ClimbingBoard-0.4.2.apk"
 apksigner sign --ks "$B/debug.jks" --ks-pass pass:android --key-pass pass:android --v4-signing-enabled false --out "$APK" "$T/unsigned.apk"
 apksigner verify --verbose --print-certs "$APK"
 zipalign -c 4 "$APK"

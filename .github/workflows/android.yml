@@ -17,6 +17,7 @@ on:
       - .github/workflows/android.yml
       - tools/emulator_smoke.py
       - tools/catalog_bundle.py
+      - tools/verify_pack_frames.py
       - build.sh
       - AndroidManifest.xml
       - 'tests/**'
@@ -58,7 +59,7 @@ jobs:
         shell: bash
         run: |
           REFRESH_PACKS=1 bash build.sh
-          test -s out/ClimbingBoard-0.4.1.apk
+          test -s out/ClimbingBoard-0.4.2.apk
       - name: Verify the published package for a release check
         if: github.event_name == 'release' || inputs.published
         env:
@@ -75,6 +76,8 @@ jobs:
           done
           test "$(cut -d' ' -f1 "$apk.sha256")" = "$(sha256sum "$apk" | cut -d' ' -f1)"
           "$ANDROID_HOME/build-tools/$BUILD_TOOLS/apksigner" verify --print-certs "$apk" | grep -F 'certificate SHA-256 digest: 230b5ace17c85f49725065446a3547556446baccab17704d493d7ab0c9b9df2c'
+      - name: Validate frames for every eligible climb on all 17 layouts
+        run: python3 -B tools/verify_pack_frames.py out/ClimbingBoard-0.4.2.apk
       - name: Exercise the WebView on a new API 35 AVD
         shell: bash
         env:
