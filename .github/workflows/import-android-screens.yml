@@ -1,0 +1,37 @@
+name: Import Android 15 screenshots for 0.3.0
+on:
+  push:
+    branches: ["docs/screens-0.3.0"]
+    paths: [".github/workflows/import-android-screens.yml"]
+permissions:
+  actions: read
+  contents: write
+jobs:
+  screenshots:
+    if: github.repository == 'zhangdiyu/ClimbingBoard' && github.ref == 'refs/heads/docs/screens-0.3.0'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 4
+    steps:
+      - uses: actions/checkout@v6
+      - name: Download the screenshot archive from the 0.3.0 emulator run
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api repos/zhangdiyu/ClimbingBoard/actions/artifacts/17820829007/zip > "$RUNNER_TEMP/screens.zip"
+          echo "6e8cb1b9bd22ee83d813a66028e2249fff4193069cd4db443bf709fc118857f5  $RUNNER_TEMP/screens.zip" | sha256sum --check
+          unzip -l "$RUNNER_TEMP/screens.zip"
+      - name: Stage only the expected Android screenshots for review
+        run: |
+          set -euo pipefail
+          for screen in home list detail editor discovery recognition update; do
+            path="docs/images/$screen.png"
+            unzip -p "$RUNNER_TEMP/screens.zip" "$screen.png" > "$path"
+            file "$path" | grep 'PNG image data'
+            git add -- "$path"
+          done
+          git rm -- .github/workflows/import-android-screens.yml
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git commit -m "Stage the seven original Android captures and remove the one-time import"
+          git push origin HEAD:refs/heads/docs/screens-0.3.0
