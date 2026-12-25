@@ -1,0 +1,19 @@
+name: Verify public climbing data
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - tools/check_catalog.py
+      - .github/workflows/catalog.yml
+permissions:
+  contents: read
+jobs:
+  verify:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - name: Check public Kilter, Tension and MoonBoard snapshots
+        run: python3 tools/check_catalog.py --all-layouts --samples 5

@@ -1,0 +1,17 @@
+.build/
+out/
+*.jks
+*.keystore
+*.apk
+*.xapk
+*.db
+*.db-*
+*.sqlite
+*.bak
+*.log
+*.pyc
+__pycache__/
+.DS_Store
+.idea/
+.gradle/
+local.properties
