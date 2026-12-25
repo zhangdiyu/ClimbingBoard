@@ -8,6 +8,10 @@
 
 **0.3.0 测试版** · Android 8+ · 17 种墙面布局 · 11 个内置线路包
 
+**[下载安卓 APK · 165.4 MB](https://github.com/zhangdiyu/ClimbingBoard/releases/download/v0.3.0/ClimbingBoard-0.3.0.apk)** · [版本说明](https://github.com/zhangdiyu/ClimbingBoard/releases/tag/v0.3.0) · [SHA-256 校验文件](https://github.com/zhangdiyu/ClimbingBoard/releases/download/v0.3.0/ClimbingBoard-0.3.0.apk.sha256)
+
+在安卓手机上下载并打开 APK 即可安装。使用原签名的 0.1.0 和 0.2.0 可直接覆盖升级。保留旧版应用数据，避免因卸载丢失自定线路和训练记录。
+
 **[打开图文指南 ↗](https://zhangdiyu.github.io/ClimbingBoard/)**　[找板与识别](https://zhangdiyu.github.io/ClimbingBoard/#scan) · [选线与点灯](https://zhangdiyu.github.io/ClimbingBoard/#climb) · [线路包更新](https://zhangdiyu.github.io/ClimbingBoard/#refresh) · [构建与安装](#构建与安装)
 
 **手边没有训练板？** 在「找板」页点「体验模拟扫描」，就能试用识别和点灯流程。模拟模式不会操作真实设备。只想看线路，直接打开「线路」即可。
@@ -85,6 +89,8 @@ Climb data from Boardsesh. 数据取自 [Boardsesh 公开快照](https://github.
 线路查询在本机完成。收藏、自定线路、已记住的设备和训练记录只保存在本机，不回传给岩馆或第三方，不会自动发布到其他平台。卸载应用或清除应用数据会删除这些记录。应用接受分享文字，只有用户主动打开外部资料或手动录入的原链接才会跳出。使用线路库和蓝牙无需外跳。
 
 ## 构建与安装
+
+以下步骤适合从源码自行构建。直接使用上方的 APK 可以跳过本节。
 
 准备 JDK 17+、Android SDK Platform 36、Build Tools 36.1.0、Node.js 20+、Python 3.9+ 和 `zip`。设置 `ANDROID_HOME` 和 `JAVA_HOME`。其他兼容的 Build Tools 版本可通过 `BUILD_TOOLS` 指定。首次构建需联网获取线路包，完整缓存后可离线构建。
 

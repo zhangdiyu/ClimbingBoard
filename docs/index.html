@@ -22,8 +22,11 @@
     a:focus-visible,button:focus-visible{outline:3px solid #70ac35;outline-offset:4px}
     h1,h2,h3,p{margin:0}
     img{display:block;width:100%;height:auto}
-    .hero{padding-bottom:1rem}
     .hero img{border-radius:1rem}
+    .install{display:flex;align-items:center;flex-wrap:wrap;gap:.8rem 1.4rem;width:min(1100px,92%);margin:auto;padding:1.15rem 0;font-size:.9rem}
+    .download{display:inline-flex;align-items:center;justify-content:center;gap:.65rem;padding:.75rem 1.2rem;border-radius:12px;color:#102c24;background:#d7fa73;font-weight:750;font-size:1rem;text-decoration:none}
+    .download:hover{background:#e8ffac}
+    .download small{font-weight:550;font-size:.83rem}
     nav{justify-content:flex-start;gap:clamp(1em,4vw,3em);padding:1.1rem 0;flex-wrap:wrap;font-weight:650}
     nav a{text-decoration:none}
     nav a:hover{text-decoration:underline}
@@ -55,7 +58,9 @@
       .steps{grid-template-columns:1fr;gap:18px}
       figure,.last{display:flex;padding:20px;gap:0}
       .last h3{font-size:1.15rem}
-      .hero{width:100%;padding-bottom:0}
+      .hero{width:100%}
+      .install{gap:.65rem 1.25rem;font-size:.85rem}
+      .download{width:100%}
       .hero img{border-radius:0}
       nav{font-size:.93rem}
       .bar{font-size:.8rem}
@@ -66,6 +71,12 @@
   <header>
     <div class="bar"><strong>Android　／　0.3.0 测试版</strong><a href="https://github.com/zhangdiyu/ClimbingBoard#readme">GitHub 项目 ↗</a></div>
     <h1 class="hero"><img width="2061" height="763" src="images/cover.jpg" alt="岩见 ClimbingBoard · 离线选线、蓝牙点灯、自定义线路"></h1>
+    <div class="install">
+      <a class="download" href="https://github.com/zhangdiyu/ClimbingBoard/releases/download/v0.3.0/ClimbingBoard-0.3.0.apk">↓ 下载安卓 APK <small>165.4 MB</small></a>
+      <span>Android 8+</span>
+      <a href="https://github.com/zhangdiyu/ClimbingBoard/releases/tag/v0.3.0">版本说明与校验</a>
+      <a lang="en" hreflang="en" href="https://github.com/zhangdiyu/ClimbingBoard/blob/main/README.en.md">English guide</a>
+    </div>
   </header>
   <main>
     <nav aria-label="使用指南"><a href="#scan">找板与识别</a><a href="#climb">选线与点灯</a><a href="#refresh">线路包更新</a></nav>

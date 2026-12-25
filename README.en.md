@@ -8,6 +8,10 @@ Find climbs, light up holds and log your sessions on **Kilter Board, Tension Boa
 
 **0.3.0 beta** · Android 8+ · 17 board configurations · 11 built-in climb packs
 
+**[Download Android APK · 165.4 MB](https://github.com/zhangdiyu/ClimbingBoard/releases/download/v0.3.0/ClimbingBoard-0.3.0.apk)** · [Release notes](https://github.com/zhangdiyu/ClimbingBoard/releases/tag/v0.3.0) · [SHA-256 checksum](https://github.com/zhangdiyu/ClimbingBoard/releases/download/v0.3.0/ClimbingBoard-0.3.0.apk.sha256)
+
+Download and open the APK on your Android phone. If you have an original 0.1.0 or 0.2.0 build with the same signature, install this update over it. Uninstalling first erases your custom climbs and training log.
+
 **[Open the illustrated guide ↗](https://zhangdiyu.github.io/ClimbingBoard/)** · [Identify a board](https://zhangdiyu.github.io/ClimbingBoard/#scan) · [Choose and light a climb](https://zhangdiyu.github.io/ClimbingBoard/#climb) · [Update packs](https://zhangdiyu.github.io/ClimbingBoard/#refresh) · [Build and install](#build-and-install)
 
 The app and illustrated guide are in Simplified Chinese. The instructions below include the Chinese labels you'll see on screen.
@@ -89,6 +93,8 @@ The catalog shows listed, public, single-frame climbs with statistics for the se
 Searches run on your device. Favorites, custom climbs, saved controllers and training history stay on your phone. The app never uploads them to a gym or third party. Uninstalling the app or clearing app data erases these records. You can share text into the app and explicitly open external references or a source URL you entered. Browsing climbs and using Bluetooth work entirely within the app.
 
 ## Build and install
+
+These steps are for building from source. Skip this section if you installed the APK above.
 
 Install JDK 17+, Android SDK Platform 36, Build Tools 36.1.0, Node.js 20+, Python 3.9+ and `zip`. Set `ANDROID_HOME` and `JAVA_HOME`. To select another compatible Build Tools version, set `BUILD_TOOLS`. The first build downloads the packs. Subsequent builds work offline with a complete cache.
 
