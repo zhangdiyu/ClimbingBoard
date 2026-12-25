@@ -30,6 +30,18 @@ final class SnapshotQuery {
 
     SnapshotQuery(String board, int layout, int size, int[] sets, int angle,
                   String search, int offset, String sort, Integer minGrade, Integer maxGrade) {
+        this(board,layout,size,sets,angle,search,offset,sort,minGrade,maxGrade,
+            new int[0],new int[0],new int[0],false,"",new String[0]);
+    }
+
+    private static void hold(StringBuilder sql,int id) {
+        if(id<=0||id>99999999)throw new IllegalArgumentException("无效岩点");
+        sql.append("instr(c.frames,'p").append(id).append("r')>0");
+    }
+
+    SnapshotQuery(String board,int layout,int size,int[] sets,int angle,String search,int offset,
+                  String sort,Integer minGrade,Integer maxGrade,int[] include,int[] exclude,
+                  int[] area,boolean inside,String progress,String[] history) {
         boolean moon="moonboard".equals(board);
         if ((!moon && !"kilter".equals(board) && !"tension".equals(board)) ||
             layout<=0 || size<=0 || (moon && size!=1) || sets.length==0 || sets.length>12 ||
@@ -78,6 +90,33 @@ final class SnapshotQuery {
             q.append("AND (instr(lower(c.name),lower(?))>0 OR instr(lower(c.setter_username),lower(?))>0) ");
             values.add(search.trim());
             values.add(search.trim());
+        }
+        // Apply filters before LIMIT so pagination counts matching climbs only.
+        if(include.length>32||exclude.length>32||area.length>850)
+            throw new IllegalArgumentException("岩点选择超出范围");
+        for(int i:include){q.append("AND ");hold(q,i);q.append(" ");}
+        for(int i:exclude){q.append("AND NOT (");hold(q,i);q.append(") ");}
+        // "Inside" sends the complement: a climb must avoid every outside hold.
+        if(area.length>0){
+            q.append(inside?"AND NOT (":"AND (");
+            for(int i=0;i<area.length;i++){if(i>0)q.append(" OR ");hold(q,area[i]);}
+            q.append(") ");
+        }
+        if(!progress.isEmpty()){
+            boolean positive=progress.equals("sent")||progress.equals("tried");
+            if(history.length==0){if(positive)q.append("AND 0 ");}
+            else{
+                // The Android SQLite bind limit can be as low as 999. Only insert
+                // validated catalog identifiers. Search text always remains bound.
+                q.append(positive?"AND c.uuid IN (":"AND c.uuid NOT IN (");
+                for(int i=0;i<history.length;i++){
+                    if(!history[i].matches("[A-Za-z0-9_:.~-]{1,128}"))
+                        throw new IllegalArgumentException("无效线路编号");
+                    if(i>0)q.append(',');
+                    q.append("'").append(history[i]).append("'");
+                }
+                q.append(") ");
+            }
         }
         q.append("ORDER BY ");
         if ("rating".equals(sort)) q.append("s.quality_average DESC,s.ascensionist_count DESC,");

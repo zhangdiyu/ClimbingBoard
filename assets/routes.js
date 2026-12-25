@@ -47,10 +47,241 @@ function seed(profile){
   return (EXAMPLES[board+':'+cfg.layoutId]||[]).filter(r=>r.angle===profile.angle&&
     (!r.sizes||JSON.parse(r.sizes).includes(cfg.sizeId))&&(!r.sets||JSON.parse(r.sets).every(s=>cfg.sets.includes(s)))&&cfg.parse(r.frames));
 }
+const emptyRules=()=>({include:[],exclude:[],rect:null,inside:false,state:''});
+let rules=emptyRules(),trial=null,tool='include',drag=null,filterScale=1;
+function matchesArea(h,rect){
+  const [x,y,u,v]=rect;
+  return h.x>=Math.min(x,u)&&h.x<=Math.max(x,u)&&h.y>=Math.min(y,v)&&h.y<=Math.max(y,v);
+}
+function criteria(){
+  const {include,exclude,rect,inside,state}=rules;
+  const ids=state&&window.Logbook?.progressIds?.(p.brand,p.layout,p.angle)||{tried:[],sent:[]};
+  const historyIds=state==='tried'?ids.tried:
+    state==='new'?[...ids.sent,...ids.tried]:ids.sent;
+  return {include,exclude,area:rect?w.holds.filter(h=>matchesArea(h,rect)!==inside).map(h=>h.id):[],
+    inside,state,historyIds:historyIds.map(String)};
+}
+function passes(r,f,ids){
+  if(f.state&&ids.has(String(r.id))!==['tried','sent'].includes(f.state))return false;
+  const has=id=>r.frames.includes('p'+id+'r');
+  return f.include.every(has)&&!f.exclude.some(has)&&(!f.area.length||f.area.some(has)!==f.inside);
+}
+const stateTitles={'':'全部记录',unsent:'排除已完攀',new:'从未尝试',tried:'尝试未完攀',sent:'已完攀'};
+function ruleText(f){
+  return [f.include.length?'必含 '+f.include.length:'',f.exclude.length?'避开 '+f.exclude.length:'',
+    f.rect?(f.inside?'限框内':'经过框内'):'',f.state?stateTitles[f.state]:''].filter(Boolean).join(' · ');
+}
+function filterPanel(){
+  trial=JSON.parse(JSON.stringify(rules));tool='include';filterScale=1;drag=null;
+  sheet('按岩点筛选',`<div class="stack">
+    <select id="sendState" aria-label="完攀状态">${Object.entries(stateTitles).map(([v,t])=>option(v,t,trial.state===v)).join('')}</select>
+    <div class="spread"><div id="toolSelect" class="chips"></div>${btn('scaleFilter','放大','text')}</div>
+    <div class="pick-area"><div id="filterMap"></div></div>
+    <div id="filterHint" class="note"></div>
+    <div id="boxOptions" class="spread"><select id="areaMode" aria-label="范围规则">${option('any','至少一点在框内',!trial.inside)}${option('all','所有岩点都在框内',trial.inside)}</select>${btn('clearBox','移除框','text')}</div>
+    <div class="row">${btn('clearRules','重置条件')+btn('applyRules','应用筛选','btn')}</div></div>`,'filters');
+  paintRules();
+}
+function paintRules(){
+  const el=$('#filterMap');if(!el)return;
+  $('#toolSelect').innerHTML=[['include','必含'],['exclude','避开'],['area','框选']].map(([k,n])=>btn('tool',n,tool===k?'on':'',k)).join('');
+  const r=trial.rect,unit=w.rows?1:8;
+  const rings=w.holds.filter(h=>trial.include.includes(h.id)||trial.exclude.includes(h.id)).map(h=>{
+    const yes=trial.include.includes(h.id);
+    return `<g transform="translate(${h.x} ${h.y})"><circle r="${unit*.39}" fill="${yes?'#006141':'#ab2c2c'}" stroke="#fff" stroke-width="${unit*.06}"/><text y="${unit*.18}" fill="white" text-anchor="middle" font-size="${unit*.55}">${yes?'+':'−'}</text></g>`;
+  }).join('');
+  const box=r?`<rect id="areaBox" x="${Math.min(r[0],r[2])}" y="${Math.min(r[1],r[3])}" width="${Math.abs(r[0]-r[2])}" height="${Math.abs(r[1]-r[3])}" fill="#36c693" fill-opacity=".22" stroke="#05b47e" stroke-width="${unit*.15}"/>`:'';
+  el.style.width=filterScale*100+'%';el.style.touchAction=tool==='area'?'none':'auto';
+  el.innerHTML=diagram([],true).replace('problemMap','filterSvg').replace(/<\/svg>\s*$/,rings+box+'</svg>');
+  $('#filterHint').textContent=(ruleText(trial)||'不限岩点')+(r?' · 框内 '+w.holds.filter(h=>matchesArea(h,r)).length+' 点':'')+'。'+
+    (tool==='area'?'按住斜向拖动框选，切回必含可滚动墙面。':'点一下选中，再点一次取消。');
+  $('#boxOptions').hidden=!r;
+}
+function onMap(e){
+  const svg=$('#filterSvg');if(!svg)return null;
+  const pt=svg.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;
+  return pt.matrixTransform(svg.getScreenCTM().inverse());
+}
+function hitHold(hit){
+  let best=window.WallArt?.hit?.(w,hit.x,hit.y);
+  if(best)return best;
+  let distance=w.rows ? .59 : 4.8;
+  for(const h of w.holds){const d=Math.hypot(hit.x-h.x,hit.y-h.y);if(d<distance){best=h;distance=d;}}
+  return best;
+}
+document.addEventListener('click',e=>{
+  if(modal!=='filters'||tool==='area'||!e.target.closest('#filterMap'))return;
+  const pt=onMap(e),h=pt&&hitHold(pt);if(!h)return toast('点在岩点中心，或先放大');
+  const remove=trial[tool].includes(h.id);
+  if(!remove&&trial[tool].length>=32)return toast('每项最多选择 32 个点');
+  for(const k of ['include','exclude'])trial[k]=trial[k].filter(x=>x!==h.id);
+  if(!remove)trial[tool].push(h.id);
+  paintRules();
+});
+document.addEventListener('pointerdown',e=>{
+  if(modal!=='filters'||tool!=='area'||!e.target.closest('#filterMap'))return;
+  const pt=onMap(e);if(!pt)return;
+  if(drag)return;
+  drag={x:pt.x,y:pt.y,id:e.pointerId,before:trial.rect};
+  trial.rect=[pt.x,pt.y,pt.x,pt.y];paintRules();
+  $('#filterMap').setPointerCapture(e.pointerId);
+});
+for(const name of ['pointermove','pointerup','pointercancel'])document.addEventListener(name,e=>{
+  if(modal!=='filters'||tool!=='area'||drag?.id!==e.pointerId)return;
+  const pt=onMap(e);
+  if(name==='pointercancel')trial.rect=drag.before;
+  else if(pt)trial.rect=[drag.x,drag.y,pt.x,pt.y];
+  if(name!=='pointermove'){drag=null;paintRules();return;}
+  const box=$('#areaBox');
+  if(box&&pt){
+    box.setAttribute('x',Math.min(pt.x,drag.x));box.setAttribute('y',Math.min(pt.y,drag.y));
+    box.setAttribute('width',Math.abs(pt.x-drag.x));box.setAttribute('height',Math.abs(pt.y-drag.y));
+  }
+});
+
+let desk={queue:[],groups:[]},playing=false,locked=false,lockId='';
+const deskKey=()=>'cb.desk.v1.'+p.layout+'.'+p.angle;
+const ixOf=(list,id)=>list.findIndex(x=>String(x.id)===String(id));
+function readDesk(){
+  const data=read(deskKey(),{});
+  const local=new Map(stored.filter(r=>r.custom&&same(r,p)).map(r=>[r.id,r]));
+  const clean=a=>Array.isArray(a)?a.map(r=>r?.custom?local.get(r.id):r).filter(r=>r&&r.id&&w.parse(r.frames)):[];
+  desk={queue:clean(data.queue),groups:Array.isArray(data.groups)?data.groups.map(g=>({name:g.name,list:clean(g.list)})):[]};
+  playing=false;
+}
+function refreshSavedRoutes(){
+  readDesk();write(deskKey(),desk);syncLock();window.Room?.sync();
+}
+function saveDesk(next){
+  if(!write(deskKey(),next))return false;
+  desk=next;
+  if(playing&&ixOf(desk.queue,focus?.id)<0)playing=false;
+  syncLock();window.Room?.sync();
+  return true;
+}
+function deskTools(){
+  return `<div class="desk-tools">${btn('filter',ico('search',15)+(ruleText(rules)?'已筛选':'岩点筛选'),ruleText(rules)?'on':'')+
+    btn('groups','合集 '+desk.groups.length,'')+btn('queue','待爬 '+desk.queue.length,'')+btn('room','多人','')}</div>`+
+    (ruleText(rules)?btn('clearActive',esc(ruleText(rules))+'　×','text'):'');
+}
+const digest=r=>({id:String(r.id),name:r.name,grade:fmtGrade(r,p.brand)});
+function roomState(){
+  if(!p)return {queue:[],choices:[],title:'未选板'};
+  return {title:names[p.brand]+' · '+layoutBy(p.layout).title+' '+p.angle+'°',queue:desk.queue.map(digest),
+    choices:rows.slice(0,120).map(digest),current:focus?String(focus.id):''};
+}
+function trainingQueue(){return p?desk.queue.map(r=>({...digest(r),brand:p.brand,layout:p.layout,angle:p.angle})):[];}
+function trainingOpen(id){
+  const r=desk.queue[ixOf(desk.queue,id)];
+  if(!r||sending||edit||!p)return false;
+  closeSheet();stop();tab='routes';openItem(r,true);return true;
+}
+function roomAction(op,id){
+  if(!p||sending||edit||tab!=='routes')return false;
+  const list=desk.queue.slice(),i=ixOf(list,id);
+  if(op==='add'){
+    const r=rows[ixOf(rows,id)];
+    if(!r||i>=0||list.length>=120||!w.parse(r.frames))return false;
+    list.push(r);
+  }else if(i<0)return false;
+  else if(op==='view'){
+    if(modal&&!['queue','room'].includes(modal))return false;
+    return trainingOpen(id);
+  }else if(op==='remove')list.splice(i,1);
+  else if(op==='up'&&i>0||op==='down'&&i+1<list.length){
+    const j=i+(op==='up'?-1:1);[list[i],list[j]]=[list[j],list[i]];
+  }else return false;
+  if(!saveDesk({...desk,queue:list}))return false;
+  if(modal==='queue')showQueue(true);
+  if(!modal)render();
+  return true;
+}
+function queueRow(r,i,group=-1){
+  const a=group<0,v=a?r.id:group+','+i;
+  return `<div class="queue-entry">${btn(a?'play':'groupView',`<small>${i+1}　${esc(fmtGrade(r,p.brand))}</small><strong>${esc(r.name)}</strong>`,'q-name',v)}
+    ${a?btn('up','上移','text',v)+btn('down','下移','text',v):''}${btn(a?'unqueue':'groupRemove','移除','text',v)}</div>`;
+}
+function showQueue(keep=false){
+  const y=keep?$('#sheet').scrollTop:0;
+  sheet('待爬队列',`<div class="stack"><small>${esc(layoutBy(p.layout).title)} · ${p.angle}°　${desk.queue.length} / 120</small>
+    <div class="row">${btn('room','多人共享','btn')+btn('groups','线路合集')}</div>
+    ${desk.queue.length?desk.queue.map((r,i)=>queueRow(r,i)).join(''):'<p class="note">打开线路点「加入待爬」，也可以一次加入整个合集。</p>'}
+    ${desk.queue.length&&native?btn('lock',locked?'关闭锁屏切线':'开启锁屏切线')+'<small>通知会显示线路名和难度。切换只改当前线路，解锁后手动点灯。显示与操作权限取决于系统设置。</small>':''}
+    ${desk.queue.length?btn('clearQueue','清空队列','text'):''}</div>`,'queue');
+  $('#sheet').scrollTop=y;
+}
+function groups(adding=false){
+  const add=adding&&focus;
+  sheet(add?'收进合集':'线路合集',`<div class="stack"><small>${esc(layoutBy(p.layout).title)} · ${p.angle}°　仅在本机保存</small>
+    <div class="row"><input id="groupName" maxlength="32" placeholder="例如 周三耐力" aria-label="合集名称">${btn(add?'createWith':'createGroup','新建','compact')}</div>
+    ${desk.groups.map((g,i)=>btn(add?'groupAdd':'groupOpen',esc(g.name)+' · '+g.list.length+(add&&ixOf(g.list,focus.id)>=0?'　已收录':''),'minor',i)).join('')||
+      '<p class="note">按训练目标归类。可从线路详情添加到合集。</p>'}</div>`,'groups');
+}
+function showGroup(i){
+  const g=desk.groups[i];if(!g)return;
+  sheet(g.name,`<div class="stack">${btn('groups','返回合集','text')}${g.list.length?btn('enqueueAll','全部加入待爬','btn',i):'<p>打开线路后点「收进合集」添加。</p>'}
+    ${g.list.map((r,j)=>queueRow(r,j,i)).join('')}
+    <div class="row"><input id="renameGroup" maxlength="32" aria-label="合集名称" value="${esc(g.name)}">${btn('rename','改名','compact',i)}</div>
+    ${btn('dropGroup','删除合集','danger',i)}</div>`,'group');
+}
+function saveGroups(g){return saveDesk({...desk,groups:g});}
+function groupAction(a,v){
+  const gs=desk.groups.map(g=>({...g,list:g.list.slice()}));
+  const [i,j]=String(v).split(',').map(Number),g=gs[i];
+  if(a==='createGroup'||a==='createWith'||a==='rename'){
+    const name=$(a==='rename'?'#renameGroup':'#groupName').value.trim().slice(0,32);
+    if(!name||gs.some(x=>x.name===name))return toast('请输入不重复的名称');
+    if(a==='rename')g.name=name;else gs.push({name,list:a==='createWith'?[focus]:[]});
+    if(saveGroups(gs)){render();if(a==='createWith'){closeSheet();toast('已加入 '+name);}else groups();}
+    return;
+  }
+  if(!g)return;
+  switch(a){
+    case 'groupAdd':
+      if(ixOf(g.list,focus.id)>=0)return toast('这条线路已在合集中');
+      g.list.push(focus);if(saveGroups(gs)){closeSheet();toast('已加入 '+g.name);}return;
+    case 'groupView':closeSheet();return openItem(g.list[j]);
+    case 'groupRemove':g.list.splice(j,1);if(saveGroups(gs))showGroup(i);return;
+    case 'dropGroup':return sheet('确定删除这个合集？',`<p>保留原线路和待爬队列。</p>${btn('dropYes','确定删除','danger',i)}`);
+    case 'dropYes':gs.splice(i,1);if(saveGroups(gs)){render();groups();}return;
+    case 'enqueueAll':return enqueue(g.list,true);
+  }
+}
+function enqueue(items,show=false){
+  const all=desk.queue.slice();
+  for(const r of items)if(ixOf(all,r.id)<0)all.push(r);
+  if(all.length>120)return toast('待爬最多 120 条，请先整理队列');
+  if(saveDesk({...desk,queue:all})){
+    playing=stage==='detail'&&ixOf(all,focus?.id)>=0;render();
+    if(show)showQueue();else toast('已加入待爬');
+  }
+}
+function syncLock(){
+  if(!locked)return;
+  if(!desk.queue.length)return endLock();
+  let at=ixOf(desk.queue,playing?focus?.id:lockId);
+  if(at<0)at=0;
+  lockId=String(desk.queue[at].id);
+  Board.lockQueue(JSON.stringify({index:at,items:trainingQueue()}));
+}
+function endLock(){
+  if(locked)Board.stopLock();
+  locked=false;lockId='';
+}
+window.lockChanged=id=>{
+  if(!locked)return;
+  if(!id){endLock();toast('锁屏切线已关闭，请确认已允许通知');if(modal==='queue')showQueue();return;}
+  lockId=id;
+  if(!edit&&!sending&&(!modal||modal==='queue')&&tab==='routes')trainingOpen(id);
+  else toast('已切换待爬线路，打开队列查看');
+};
+
+let visualFlip=false;
 function loadLocal(){
+  const f=criteria(),ids=new Set(f.historyIds);
   const src=section==='public'?seed(p):stored.filter(r=>same(r,p)&&(section==='mine'?r.custom:!r.custom));
   const search=q.trim().toLowerCase();
-  pool=src.filter(r=>(!search||(r.name+' '+r.setter).toLowerCase().includes(search))&&(!grade||fmtGrade(r,p.brand)===grade));
+  pool=src.filter(r=>passes(r,f,ids)&&(!search||(r.name+' '+r.setter).toLowerCase().includes(search))&&(!grade||fmtGrade(r,p.brand)===grade));
   if(sort==='rating')pool.sort((a,b)=>b.rating-a.rating);
   if(sort==='popular')pool.sort((a,b)=>b.ascents-a.ascents);
   rows=pool.slice(0,offset+30);more=pool.length>rows.length;
@@ -62,6 +293,7 @@ function request(op){
     const vals=vGrades.map((_,i)=>i+10).filter(n=>'V'+gradeV(n,p.brand)===grade);
     if(vals.length){req.minGrade=vals[0];req.maxGrade=vals[vals.length-1];}
   }
+  if(op==='list')Object.assign(req,criteria());
   flight=op;err='';
   Board.catalog(JSON.stringify(req));
 }
@@ -164,6 +396,7 @@ function updateHeader(){
   const bar=$('#catalogSync');if(bar)bar.innerHTML=topInfo();
 }
 function updateList(){
+  window.Room?.sync();
   if(tab!=='routes'||stage!=='list')return;
   const list=$('#routeRows');if(list)list.innerHTML=listHtml();
 }
@@ -175,10 +408,10 @@ function enter(profile){
   if(p&&!same(profile,p)&&sending)return toast('请等待发送完成');
   clearTimeout(filterTimer);
   if(p&&(profile.layout!==p.layout||!sameDevice(profile,p)))radioId='';
-  p={...profile};w=WALLS[p.layout];selected=p;write(lastKey,{layout:p.layout,angle:p.angle,brand:p.brand});
+  endLock();rules=emptyRules();p={...profile};w=WALLS[p.layout];selected=p;write(lastKey,{layout:p.layout,angle:p.angle,brand:p.brand});
   tab='routes';stage='list';section='public';focus=edit=null;offline=more=false;err=flight=stamp=q=grade='';sort='popular';offset=count=0;
   packs={};notice=null;deferredSearch=false;
-  closeSheet();stop();loadLocal();
+  closeSheet();stop();readDesk();loadLocal();window.Room?.sync();
   if(available)startPack('status');
   render();window.scrollTo(0,0);
 }
@@ -201,9 +434,9 @@ function listHtml(){
   const shown=rows.length&&section==='public'&&offline&&flight!=='list'&&!err?
     '<small class="route-total">已显示 '+rows.length+' 条'+(more?' · 滑到底部可加载更多':'')+'</small>':'';
   return warn+shown+`<div class="stack gap">${rows.map((r,i)=>{
-    const marks=w.parse(r.frames);
-    return btn('view',`${diagram(marks,false,true)}<span class="grow"><strong>${esc(r.name)}</strong><small>${esc(r.setter||'未署名')} · ${marks?.length||0} 点</small><small>${r.custom?'自定义 · '+p.angle+'°':'★ '+(Number(r.rating)>0?Number(r.rating).toFixed(1):'—')+'　'+Number(r.ascents||0).toLocaleString()+' 人完攀'}</small></span><span class="vgrade">${esc(fmtGrade(r,p.brand))}</span>`,'route-card',i);
-  }).join('')||`<div class="card empty">${ico('search',25)}<h3>${empty}</h3>${q||grade?btn('reset','清除筛选','text'):''}</div>`}
+    const marks=w.parse(r.frames),progress=window.Logbook?.progress?.(p.brand,p.layout,p.angle,r.id);
+    return btn('view',`${diagram(marks,false,true)}<span class="grow"><strong>${esc(r.name)}</strong><small>${esc(r.setter||'未署名')} · ${marks?.length||0} 点${progress==='sent'?' · ✓ 完攀':progress?' · 尝试过':''}</small><small>${r.custom?'自定义 · '+p.angle+'°':'★ '+(Number(r.rating)>0?Number(r.rating).toFixed(1):'—')+'　'+Number(r.ascents||0).toLocaleString()+' 人完攀'}</small></span><span class="vgrade">${esc(fmtGrade(r,p.brand))}</span>`,'route-card',i);
+  }).join('')||`<div class="card empty">${ico('search',25)}<h3>${empty}</h3>${q||grade||ruleText(rules)?btn('reset','清除筛选','text'):''}</div>`}
   ${count&&section==='public'?'<small>已略过本页 '+count+' 条与当前点位不一致的线路。</small>':''}
   ${more?btn('more',flight==='list'?'正在载入…':'加载更多'):''}
   <small class="byline">Climb data from Boardsesh · 社区线路保留原定线员署名</small></div>`;
@@ -217,6 +450,7 @@ function view(){
   <div class="chips">${[['public','社区'],['fav','收藏'],['mine','我的线路']].map(([s,t])=>btn('section',t,section===s?'on':'',s)).join('')}</div>
   <div class="search gap">${ico('search',19)}<input type="search" maxlength="70" id="routeQ" value="${esc(q)}" placeholder="搜线路名或定线员" aria-label="搜线路名或定线员"></div>
   <div class="row routeFilters"><select id="diff" aria-label="难度">${gradeOptions(grade)}</select><select id="ranking" aria-label="排序">${[['popular','最多人爬'],['rating','评分最高'],['new','最近发布']].map(([s,t])=>option(s,t,sort===s)).join('')}</select></div>
+  ${deskTools()}
   <div id="routeRows">${listHtml()}</div>`;
 }
 function pick(){
@@ -236,6 +470,10 @@ function pickerAngle(){
   $('#rnote').textContent=l.note+(l.id==='ts16'?' 只支持中央岩点，扩展区未收录。':'');
 }
 function diagram(seq,isEdit,mini=false){
+  if(!mini&&window.WallArt){
+    const svg=window.WallArt.diagram(p.layout,w,seq,isEdit,lightColors[p.brand],letters);
+    if(svg)return svg;
+  }
   const color=lightColors[p.brand],unit=w.rows?1:8,margin=unit*.5;
   const rad=unit*(mini ? .55 : w.rows ? .33 : .34);
   let ink='';
@@ -256,7 +494,7 @@ function legend(editing){
   }).join('')}${editing?btn('brush','擦除',brush==='erase'?'chosen':'','erase'):''}</div>`;
 }
 function mapHtml(){
-  return `<div class="map-area"><div class="map-frame"><div class="map-size" style="width:${zoom*100}%">${diagram(picks,!!edit)}</div></div><div class="spread"><small id="holdSummary">${summary()}</small>
+  return `<div class="map-area"><div class="map-frame"><div class="map-size ${visualFlip&&!edit?'reverse-wall':''}" style="width:${zoom*100}%">${diagram(picks,!!edit)}</div></div><div class="spread"><small id="holdSummary">${summary()}</small>
   ${btn('zoom',zoom===1?'放大 2×':zoom===2?'放大 3×':'还原','text')}</div></div>`;
 }
 function summary(){
@@ -275,24 +513,27 @@ function detail(){
       ${edit?btn('undo',ico('undo',18)+'撤销','text'):`<b class="vgrade">${esc(fmtGrade(focus,p.brand))}</b>`}</div>
     ${edit?'<p>先选角色再点岩点，再点同一角色即可取消。放大后可拖动。</p>':`<small>${esc(focus.setter||'未署名')} · ${mine?'本机线路':'Climb data from Boardsesh'}</small>`}
     ${p.layout==='ts16'?'<p class="hint">仅覆盖中央岩点，扩展区域未收录。</p>':''}
+    ${!edit&&visualFlip?'<div class="hint">仅左右翻转预览。该布局没有对称灯位，恢复原图后才能点灯。</div>':''}
     <div id="roleBar" class="gap">${legend(!!edit)}</div>${mapHtml()}
     ${edit?`<div class="stack"><div class="row"><label class="rname">线路名<input id="rname" maxlength="50" placeholder="给线路起个名字" value="${esc(edit.name)}"></label><label>难度<select id="rgrade">${gradeOptions(edit.grade,false)}</select></label></div>
     ${btn('save','保存线路','btn')}${edit.source?btn('delete','删除自定线路','danger'):''}</div>`:
-    `<div id="lamp">${statusHtml()}</div>
+    `<div id="lamp">${!visualFlip?statusHtml():''}</div>
+    <div class="desk-tools">${ixOf(desk.queue,focus.id)<0?btn('enqueue','＋ 待爬',''):btn('queue','待爬 '+(ixOf(desk.queue,focus.id)+1)+'/'+desk.queue.length,'on')}${btn('collect','收进合集','')+btn('beta','Beta 视频','')+btn('queue','队列','')}</div>
     <div class="row">${!mine?btn('fav',isFav()?'取消收藏':'收藏','text'):''}
-    ${canMirror()?btn('mirror',mirrored?'恢复原版':'左右镜像','text'):''}
+    ${canMirror()?btn('mirror',mirrored?'恢复原版':'左右镜像','text'):btn('flipView',visualFlip?'恢复原图':'镜像预览','text')}
     ${btn('edit',mine?'编辑':'复制定线','text')}</div><div class="row">${btn('try','尝试 +1')+btn('finish',ico('check',17)+'完攀','btn')}</div>
     <div class="row gap">${btn('prev','上一条','text')+btn('next','下一条','text')}</div>`}`;
 }
 function redraw(){render();window.scrollTo(0,0);}
-function openItem(r){
+function openItem(r,inQueue=false){
   if(!r||!w.parse(r.frames))return toast('无法完整识别岩点，已停止');
   if(stage==='list')listY=window.scrollY||0;
-  stage='detail';edit=null;focus=r;picks=w.parse(r.frames);mirrored=false;zoom=1;sentMsg='';redraw();
+  playing=inQueue;visualFlip=false;stage='detail';edit=null;focus=r;picks=w.parse(r.frames);mirrored=false;zoom=1;sentMsg='';redraw();if(playing)syncLock();window.Room?.sync();
 }
 function toList(){
-  stage='list';edit=null;focus=null;history=[];sentMsg='';mirrored=false;
-  if(section!=='public')loadLocal();
+  playing=false;visualFlip=false;stage='list';edit=null;focus=null;history=[];sentMsg='';mirrored=false;
+  if(section!=='public')loadLocal();else if(rules.state)search();
+  window.Room?.sync();
   closeSheet();render();window.scrollTo(0,listY);
 }
 function canMirror(){return ['t1','tm','tm8','tm16'].includes(p.layout)&&picks.every(h=>h.mirror);}
@@ -309,7 +550,7 @@ function editor(copy=false){
   const suggested=copy?fmtGrade(focus,p.brand):'';
   edit={name:copy?(own?focus.name:(focus.name+' · 改编').slice(0,50)):'',grade:suggested==='未定级'?'':suggested,
     source:own?focus.id:null,parent:copy?(own?focus.parent:focus.setter):'',dirty:false};
-  brush=copy?'hand':'start';stage='edit';zoom=1;history=[];redraw();
+  visualFlip=false;brush=copy?'hand':'start';stage='edit';zoom=1;history=[];redraw();
 }
 function refreshDiagram(){
   const m=$('.map-size'),s=$('#holdSummary');
@@ -334,7 +575,7 @@ function saveCustom(){
   const r={id:edit.source||'own-'+Date.now().toString(36),custom:true,name,angle:p.angle,brand:p.brand,layout:p.layout,
     grade:$('#rgrade').value,frames:frame(w,picks),setter:edit.parent?'我 · 改编自 '+edit.parent:'我',parent:edit.parent,ascents:0,rating:0};
   if(!remember([r,...stored.filter(t=>t.id!==r.id)]))return;
-  section='mine';q=grade='';offset=0;loadLocal();listY=0;openItem(r);toast('已保存到我的线路');
+  refreshSavedRoutes();section='mine';rules=emptyRules();q=grade='';offset=0;loadLocal();listY=0;openItem(r);toast('已保存到我的线路');
 }
 function back(){
   if(sending){toast('点灯发送中，请稍候');return true;}
@@ -371,9 +612,10 @@ function showRadio(rescan=false){
   sheet('连接灯控',candidates(),'lampPicker');
 }
 function refreshLamp(){
-  const el=$('#lamp');if(tab==='routes'&&stage==='detail'&&el)el.innerHTML=statusHtml();
+  const el=$('#lamp');if(!visualFlip&&tab==='routes'&&stage==='detail'&&el)el.innerHTML=statusHtml();
 }
 function onRadio(e){
+  if(e.type==='deviceConflict'&&modal==='confirmLight')closeSheet();
   if(e.type==='light'){
     if(link.id!==e.id)return;
     sending=e.state==='sending';sentMsg=e.message||'';refreshLamp();
@@ -394,6 +636,7 @@ function detach(){
   if(modal==='confirmLight'||modal==='lampPicker')closeSheet();
 }
 function confirmLight(){
+  if(visualFlip)return toast('请先恢复原图');
   if(sending)return;
   if(!canLight())return showRadio();
   if(!payload(w,picks))return toast('无法验证完整线路，已停止点灯');
@@ -410,6 +653,36 @@ function sendLight(id){
 function action(a,v){
   if(sending)return toast('请等待点灯指令发送完毕');
   switch(a){
+    case 'filter':return filterPanel();
+    case 'clearRules':trial=emptyRules();$('#sendState').value='';$('#areaMode').value='any';return paintRules();
+    case 'tool':tool=v;drag=null;return paintRules();
+    case 'clearBox':trial.rect=null;return paintRules();
+    case 'scaleFilter':filterScale=filterScale===1?2:1;$('#sheet [data-act="r-scaleFilter"]').textContent=filterScale===1?'放大':'还原';return paintRules();
+    case 'applyRules':
+      if(trial.rect&&!w.holds.some(h=>matchesArea(h,trial.rect)))return toast('框内没有岩点，请重新框选');
+      trial.inside=$('#areaMode').value==='all';trial.state=$('#sendState').value;
+      rules=trial;closeSheet();search();return render();
+    case 'clearActive':rules=emptyRules();search();return render();
+    case 'room':return window.Room?.open();
+    case 'queue':return showQueue();
+    case 'enqueue':return enqueue([focus]);
+    case 'play':return trainingOpen(v);
+    case 'up':case 'down':case 'unqueue':return roomAction(a==='unqueue'?'remove':a,v);
+    case 'clearQueue':return sheet('清空待爬队列？',`<div class="stack"><p>不会删除合集和训练记录。</p>${btn('emptyQueue','确认清空','danger')}</div>`);
+    case 'emptyQueue':if(saveDesk({...desk,queue:[]})){render();showQueue();}return;
+    case 'groups':return groups();
+    case 'groupOpen':return showGroup(Number(v));
+    case 'collect':return groups(true);
+    case 'createWith':case 'createGroup':case 'groupAdd':case 'rename':case 'dropYes':
+    case 'groupView':case 'groupRemove':case 'dropGroup':case 'enqueueAll':return groupAction(a,v);
+    case 'lock':
+      if(locked){endLock();return showQueue();}
+      if(!window.Board?.lockQueue)return toast('需要 Android 版本');
+      if(!desk.queue.length)return;
+      locked=true;closeSheet();trainingOpen(ixOf(desk.queue,focus?.id)<0?desk.queue[0].id:focus.id);
+      return;
+    case 'beta':return window.Beta?.open(p,focus);
+    case 'flipView':visualFlip=!visualFlip;return render();
     case 'pick':return pick();
     case 'set':{
       const id=$('#rlayout').value,brand=$('#rbrand').value;
@@ -427,7 +700,7 @@ function action(a,v){
     case 'section':section=v;offset=count=0;q=grade='';search();return render();
     case 'retry':return search();
     case 'more':if(!flight){offset+=30;search(true);}return;
-    case 'reset':q=grade='';search();return render();
+    case 'reset':rules=emptyRules();q=grade='';search();return render();
     case 'view':return openItem(rows[Number(v)]);
     case 'back':return back();
     case 'new':return editor();
@@ -443,7 +716,7 @@ function action(a,v){
     }
     case 'save':return saveCustom();
     case 'delete':return sheet('删除这条自定线路？',`<div class="stack">${btn('remove','确认删除','danger')+button('close','保留')}</div>`);
-    case 'remove':if(edit?.source&&remember(stored.filter(r=>r.id!==edit.source)))toList();return;
+    case 'remove':if(edit?.source&&remember(stored.filter(r=>r.id!==edit.source))){refreshSavedRoutes();toList();}return;
     case 'discard':closeSheet();if(edit)edit.dirty=false;back();if(v!=='back')goto(v);return;
     case 'fav':return toggleFav();
     case 'mirror':{
@@ -452,9 +725,10 @@ function action(a,v){
       picks=flipped;mirrored=!mirrored;sentMsg='';render();return;
     }
     case 'prev':case 'next':{
-      const ix=rows.findIndex(r=>r.id===focus.id)+(a==='next'?1:-1);
-      if(!rows[ix])return toast(ix<0?'已经是第一条':more?'请返回列表加载更多':'已经是最后一条');
-      return openItem(rows[ix]);
+      const list=playing?desk.queue:rows;
+      const ix=list.findIndex(r=>r.id===focus.id)+(a==='next'?1:-1);
+      if(!list[ix])return toast(ix<0?'已经是第一条':more?'请返回列表加载更多':'已经是最后一条');
+      return openItem(list[ix],playing);
     }
     case 'try':case 'finish':return Logbook.record({...focus,layout:p.layout,brand:p.brand,angle:p.angle,mirrored},fmtGrade(focus,p.brand),a==='finish');
     case 'light':return confirmLight();
@@ -475,8 +749,7 @@ document.addEventListener('click',e=>{
   if(!edit||tab!=='routes'||modal||!e.target.closest('#problemMap'))return;
   const svg=$('#problemMap'),pt=svg.createSVGPoint();pt.x=e.clientX;pt.y=e.clientY;
   const hit=pt.matrixTransform(svg.getScreenCTM().inverse());
-  let best=null,distance=w.rows ? .59 : 4.8;
-  for(const h of w.holds){const d=Math.hypot(hit.x-h.x,hit.y-h.y);if(d<distance){best=h;distance=d;}}
+  const best=hitHold(hit);
   if(best)mark(best.id);else toast('请点岩点中心，或放大后再选');
 });
 document.addEventListener('change',e=>{
@@ -492,6 +765,6 @@ document.addEventListener('input',e=>{
   if(e.target.id==='routeQ'){q=e.target.value;clearTimeout(filterTimer);filterTimer=setTimeout(()=>search(),320);}
   if(e.target.id==='rname'&&edit){edit.name=e.target.value;edit.dirty=true;}
 });
-window.Routes={view,enter,resume,action,back,holdNavigation,onRadio,detach,reopen,
-  model:{seed,payload,frame,mirroredPicks,gradeV,mark}};
+window.Routes={roomState,roomAction,trainingQueue,trainingOpen,view,enter,resume,action,back,holdNavigation,onRadio,detach,reopen,
+  model:{matchesArea,passes,seed,payload,frame,mirroredPicks,gradeV,mark}};
 })();

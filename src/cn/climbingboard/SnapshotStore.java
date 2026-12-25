@@ -432,15 +432,28 @@ final class SnapshotStore {
             }
         }
 
+        int[] holdIds(JSONObject req,String key) throws JSONException {
+            JSONArray a=req.optJSONArray(key);
+            if(a==null)return new int[0];
+            int[] result=new int[a.length()];
+            for(int i=0;i<result.length;i++)result[i]=a.getInt(i);
+            return result;
+        }
+
         void list(JSONObject req) throws IOException,JSONException {
             if (local==null) throw new Problem("请先下载此布局的线路包");
             JSONArray arr=req.getJSONArray("sets");
             if (arr.length()>12) throw new Problem("岩点组数量异常");
             int[] sets=new int[arr.length()];
             for (int i=0;i<sets.length;i++) sets[i]=arr.getInt(i);
+            JSONArray log=req.optJSONArray("historyIds");
+            String[] ids=new String[log==null?0:log.length()];
+            for(int i=0;i<ids.length;i++)ids[i]=log.getString(i);
             SnapshotQuery query=new SnapshotQuery(board,layout,req.getInt("sizeId"),sets,req.getInt("angle"),
                 req.optString("q",""),req.optInt("offset",0),req.optString("sort","popular"),
-                req.isNull("minGrade")?null:req.getInt("minGrade"),req.isNull("maxGrade")?null:req.getInt("maxGrade"));
+                req.isNull("minGrade")?null:req.getInt("minGrade"),req.isNull("maxGrade")?null:req.getInt("maxGrade"),
+                holdIds(req,"include"),holdIds(req,"exclude"),holdIds(req,"area"),
+                req.optBoolean("inside"),req.optString("state",""),ids);
             JSONArray rows=new JSONArray();
             boolean more=false;
             check();

@@ -1,0 +1,82 @@
+#spray {
+  position: fixed;
+  z-index: 9;
+  inset: 0;
+  background: var(--bg);
+  overflow: auto;
+  overscroll-behavior: contain;
+  outline: none;
+}
+.sp-page {
+  width: min(100%,540px);
+  margin: auto;
+  padding: 0 clamp(14px,4vw,24px) max(24px,env(safe-area-inset-bottom));
+}
+.sp-head {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  padding: 14px 0;
+  background: var(--bg);
+}
+.sp-head h2 {flex: 1; min-width: 0; overflow-wrap: anywhere}
+.sp-confirm {
+  position: fixed;
+  inset: 0;
+  z-index: 3;
+  background: #0d211d77;
+  display: grid;
+  place-items: center;
+  padding: 18px;
+}
+.sp-confirm .card {width: min(100%,420px); overflow-wrap: anywhere; padding: 22px; gap: 20px}
+.sp-intro {padding: 20px; border-radius: 20px; background: var(--ink); color: white}
+.sp-intro p {color: #cfdfd6}
+.sp-intro .minor {color: var(--ink)}
+.sp-page .item img {border-radius: 10px; object-fit: cover; flex: none}
+.sp-preview {width: 100%; max-height: 48vh; object-fit: contain; background: #112820; border-radius: 17px}
+.sp-remove {color: #9a3d28}
+.sp-fields {display: grid; grid-template-columns: 2fr 1fr; gap: 10px}
+.sp-fields label {min-width: 0}
+.sp-tools {display: flex; flex-wrap: wrap; align-items: center; gap: 4px}
+.sp-tool,.sp-tools span {
+  display: inline-flex;
+  flex: 1 0 auto;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  padding: 4px;
+  border-radius: 10px;
+  font-size: 13px;
+  white-space: nowrap;
+}
+.sp-tool {background: #e6ece0}
+.sp-tool[aria-pressed=true] {background: var(--ink); color: white}
+.sp-tools i,.sp-pins i {
+  display: inline-grid;
+  place-items: center;
+  border-radius: 50%;
+  color: #112820;
+  font: 800 12px/1 sans-serif;
+  width: 20px;
+  height: 20px;
+}
+.sp-start {background: #72fc79}
+.sp-hand {background: #65e7fa}
+.sp-foot {background: #ffbf50}
+.sp-finish {background: #ff8bec}
+.sp-scroll {overflow: auto; max-height: 56vh; max-height: 56dvh; border-radius: 16px; background: #112820}
+.sp-canvas {position: relative; width: 100%; user-select: none; -webkit-user-select: none}
+.sp-canvas img {display: block; width: 100%; height: auto; pointer-events: none}
+.sp-pins {position: absolute; inset: 0}
+.sp-pins i {
+  position: absolute;
+  width: 25px;
+  height: 25px;
+  transform: translate(-50%,-50%);
+  border: 2px solid #112820;
+  box-shadow: 0 0 0 1px white, 0 2px 4px #0007;
+}

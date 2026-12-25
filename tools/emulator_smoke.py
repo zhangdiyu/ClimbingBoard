@@ -14,7 +14,7 @@ from zipfile import ZipFile
 
 PACKAGE = "cn.climbingboard"
 SERIAL = "emulator-5554"
-APK = Path("out/ClimbingBoard-0.3.0.apk")
+APK = Path("out/ClimbingBoard-0.4.0.apk")
 SCREENS = Path("out/screens")
 DUMP = "/data/local/tmp/climbingboard-smoke.xml"
 
@@ -197,9 +197,24 @@ def main():
         wait(pid, "已显示 30 条", timeout=75, catalog=True)
         wait_network(False)
         capture(pid, "list")
+        wait(pid, "岩点筛选", tap=True)
+        wait(pid, "必含")
+        capture(pid, "filters")
+        back()
+        wait(pid, "多人", tap=True)
+        wait(pid, "创建本地房间")
+        capture(pid, "room")
+        back()
         wait(pid, "Floats Your Boat", "人完攀", tap=True)
         wait(pid, "连接灯控", "点灯")
         capture(pid, "detail")
+        if not find(snapshot(), "复制定线"):
+            shell("input", "swipe", "20", "1810", "20", "1240", "320")
+        wait(pid, "＋ 待爬", tap=True)
+        wait(pid, "队列", tap=True)
+        wait(pid, "开启锁屏切线")
+        capture(pid, "queue")
+        back()
         wait(pid, "复制定线", tap=True)
         wait(pid, "起点")
         capture(pid, "editor")
@@ -223,6 +238,11 @@ def main():
         wait(pid, "全部检查完成", timeout=300, catalog=True)
         wait(pid, "已显示 30 条", timeout=75, catalog=True)
         print("PASS  All online updates checked and the catalog is still usable")
+    wait(pid, "岩馆", tap=True, bottom=True)
+    wait(pid, "全球目录", tap=True)
+    wait(pid, "搜索全球岩馆", "搜馆名、城市", "全部")
+    capture(pid, "gyms")
+    back()
     # Use the app's built-in demonstration only. Never pair to a live device.
     wait(pid, "找板", tap=True, bottom=True)
     wait(pid, "扫描附近的板")

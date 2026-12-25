@@ -51,7 +51,7 @@ jobs:
         shell: bash
         run: |
           REFRESH_PACKS=1 bash build.sh
-          test -s out/ClimbingBoard-0.3.0.apk
+          test -s out/ClimbingBoard-0.4.0.apk
       - name: Exercise the WebView on a new API 35 AVD
         shell: bash
         env:

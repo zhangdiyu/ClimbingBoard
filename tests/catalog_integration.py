@@ -6,6 +6,9 @@ All data stays in temporary files or memory. Only checks and counts are printed.
 """
 import argparse
 import base64
+import re
+import gzip
+import shutil
 import json
 import os
 from pathlib import Path
@@ -29,13 +32,18 @@ public class Probe {
     static void emit(String text) {
         System.out.println(Base64.getEncoder().encodeToString(text.getBytes(StandardCharsets.UTF_8)));
     }
+    static int[] ids(String s) {
+        return s.isEmpty()?new int[0]:java.util.Arrays.stream(s.split(",")).mapToInt(Integer::parseInt).toArray();
+    }
     public static void main(String[] a) {
         String[] values=a[3].split(",");
         int[] sets=new int[values.length];
         for(int i=0;i<sets.length;i++) sets[i]=Integer.parseInt(values[i]);
         SnapshotQuery q=new SnapshotQuery(a[0],Integer.parseInt(a[1]),Integer.parseInt(a[2]),
             sets,Integer.parseInt(a[4]),a[5],Integer.parseInt(a[6]),a[7],
-            a[8].isEmpty()?null:Integer.valueOf(a[8]),a[9].isEmpty()?null:Integer.valueOf(a[9]));
+            a[8].isEmpty()?null:Integer.valueOf(a[8]),a[9].isEmpty()?null:Integer.valueOf(a[9]),
+            ids(a[10]),ids(a[11]),ids(a[12]),Boolean.parseBoolean(a[13]),a[14],
+            a[15].isEmpty()?new String[0]:a[15].split(","));
         System.out.println(SnapshotQuery.PAGE);
         emit(q.sql);
         for(String arg:q.args) emit(arg);
@@ -119,13 +127,13 @@ def compile_probe(folder):
 
 
 def query(folder, db, config, *, text='', offset=0, sort='popular', angle=40,
-          grade=None, layout=None, sets=None):
+          grade=None, layout=None, sets=None, include="", exclude="", area="", inside=False, progress="", history=""):
     # Never pass a downloaded route name to the command line.
     grade_arg = str(grade) if grade is not None else ''
     cmd = [executable('java'), '-cp', str(folder), 'cn.climbingboard.Probe',
            config['board'], str(layout or config['layout']), str(config['size']),
            ','.join(map(str, sets or config['sets'])), str(angle),
-           '__QUERY__' if text else '', str(offset), sort, grade_arg, grade_arg]
+           '__QUERY__' if text else '', str(offset), sort, grade_arg, grade_arg, include, exclude, area, str(inside), progress, history]
     lines = subprocess.check_output(cmd, text=True).splitlines()
     limit = int(lines[0])
     sql, *args = [base64.b64decode(line).decode('utf-8') for line in lines[1:]]
@@ -139,6 +147,19 @@ def check_wall(folder, db, cfg, decoded):
     rows, limit = query(folder, db, cfg)
     assert rows, cfg['key'] + ' returned no compatible climbs'
     assert len({r[0] for r in rows}) == len(rows)
+    first=rows[0]
+    point=re.search(r'p(\d+)r',first[3]).group(1)
+    keep, _=query(folder,db,cfg,include=point,progress='sent',history=first[0])
+    assert keep==[first]
+    omit, _=query(folder,db,cfg,exclude=point)
+    assert all('p'+point+'r' not in r[3] for r in omit)
+    area, _=query(folder,db,cfg,area=point)
+    assert first in area and all('p'+point+'r' in r[3] for r in area)
+    inside, _=query(folder,db,cfg,area=point,inside=True)
+    assert inside==omit
+    unsent, _=query(folder,db,cfg,progress='unsent',history=first[0])
+    assert first not in unsent and unsent[:len(rows)-1]==rows[1:]
+    assert query(folder,db,cfg,progress='sent')[0]==[]
     counts = [r[6] or 0 for r in rows]
     assert counts == sorted(counts, reverse=True)
     for uid, name, _, frame, _, _, _ in rows:
@@ -224,13 +245,16 @@ def offline_edges(folder, db, cfg):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--offline', action='store_true')
-    offline = parser.parse_args().offline
+    parser.add_argument('--bundled', action='store_true',help='Read real cached catalogs without a network request')
+    args=parser.parse_args()
+    offline=args.offline
     assets = json.loads(subprocess.check_output(['node','-e',LOAD_WALLS],cwd=ROOT,text=True))
     configs = assets['configs']
     wanted = {(b,n) for b,ids in SUPPORTED.items() for n in ids}
     assert {(c['board'],c['layout']) for c in configs} == wanted
     assert len(wanted) == 11 and len(configs) == 17
-    entries = {} if offline else {(e['boardType'],e['layoutId']):e for e in read_manifest()['entries']}
+    manifest = json.loads((ROOT/'.build'/'catalog'/'manifest.json').read_text()) if args.bundled else None
+    entries = {} if offline else {(e['boardType'],e['layoutId']):e for e in (manifest or read_manifest())['entries']}
     decoded = {}
     with tempfile.TemporaryDirectory() as temp:
         folder = Path(temp)
@@ -240,7 +264,12 @@ def main():
                 uri = ':memory:'
                 if not offline:
                     entry = entries[brand,layout]
-                    path = get_entry(entry, Path(data))
+                    if args.bundled:
+                        path=Path(data)/'pack.sqlite'
+                        with gzip.open(ROOT/'.build'/'catalog'/f'{brand}-{layout}.sqlite.gz') as src, path.open('wb') as out:
+                            shutil.copyfileobj(src,out)
+                    else:
+                        path = get_entry(entry, Path(data))
                     uri = path.as_uri()+'?mode=ro&immutable=1'
                 with closing(sqlite3.connect(uri,uri=True)) as db:
                     db.execute('PRAGMA trusted_schema=OFF')

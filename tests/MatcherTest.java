@@ -51,6 +51,39 @@ public final class MatcherTest {
         verify("Kilter Board Original 16x12","kilter","","k16");
         verify("Kilter Board Original 12x14","kilter","","k14");
         verify("Kilter Board Homewall 10x12","kilter","","kh");
+        verify("Kilter Board 10x12 Homewall Full Ride","kilter","","kh");
+        verify("Kilter Board 12x12 Original#AB-2@3","kilter","AB-2","ko");
+        verify("TB2 16×12 Spray","tension","","ts16");
+        verify("Tension Board 2 12x12 Mirror","tension","","tm");
+        verify("Tension Board 2 8' x 12' Mirror#480221@3","tension","480221","tm8");
+        reject("Tension Board 1 12x12 Mirror",true);
+        reject("TB2 8x12 Spray",true);
+        reject("Kilter Board 10x12 Original",true);
+        reject("Kilter Board 16x12 Homewall",true);
+        reject("Kilter Board 12x12 Mirror",true);
+        reject("Tension Board 2 16x12 Speaker",false);
+        reject("Tension Board 2 12x12 Mirror 16x12",true);
+        BoardMatcher full = BoardMatcher.identify("Tension Board 2 Mirror 12x12#480221@3",true);
+        BoardMatcher group = BoardMatcher.identify("Tension Board 2 Mirror#480221@3",true);
+        BoardMatcher basic = BoardMatcher.identify("Tension Board#480221@3",true);
+        BoardMatcher unknown = BoardMatcher.identify(null,true);
+        check(BoardMatcher.reconcile(full,basic)==full,"shorter name retains exact wall");
+        check(BoardMatcher.reconcile(full,group)==full,"group retains exact wall");
+        check(BoardMatcher.reconcile(group,full)==full,"exact wall refines group");
+        check(BoardMatcher.reconcile(basic,full)==full,"exact wall refines brand");
+        check(BoardMatcher.reconcile(full,unknown)==full,"unnamed Aurora after TB2");
+        check(BoardMatcher.reconcile(unknown,full)==full,"unnamed Aurora before TB2");
+        for(String conflict:new String[]{"Tension Board 2 Spray#480221@3","Tension Board 2 Mirror 8x12#480221@3",
+                "Tension Board#480222@3","Tension Board#480221@2","Tension Board#480221",
+                "Kilter Board#480221@3","MoonBoard#480221"}) {
+            BoardMatcher other = BoardMatcher.identify(conflict,false);
+            check(other!=null && BoardMatcher.reconcile(full,other)==null
+                    && BoardMatcher.reconcile(other,full)==null,"conflict "+conflict);
+        }
+        check(BoardMatcher.reconcile(BoardMatcher.identify("MoonBoard",false),
+                BoardMatcher.identify("MoonBoard Pro",false))==null,"Pro conflict");
+        check(BoardMatcher.reconcile(BoardMatcher.identify("MoonBoard",false),
+                BoardMatcher.identify("MoonBoard Mini",false))==null,"no cross-packet layout without serial");
         BoardMatcher mini=BoardMatcher.identify("MoonBoard Mini 2025",false);
         BoardMatcher standard=BoardMatcher.identify("MoonBoard Standard",false);
         check(mini.supportsRows(12)&&!mini.supportsRows(18),"mini row count");

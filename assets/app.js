@@ -65,7 +65,7 @@ function closeSheet(){cancelMeter();modal='';$('#overlay').hidden=true;document.
 function openUrl(url){
   let u;
   try{u=new URL(url);}catch(e){return toast('链接不完整');}
-  if(u.protocol!=='https:'||u.username||u.password||u.port||!/(^|\.)(boardsesh\.com|kilterboard\.io|kiltergrips\.com|tensionboardapp2?\.com|tensionclimbing\.com|moonboard\.com|moonclimbing\.com|boardlordz\.com|kilterboardapp\.com|play\.google\.com)$/.test(u.hostname))return toast('仅支持已知的攀岩板链接');
+  if(u.protocol!=='https:'||u.username||u.password||u.port||!/(^|\.)(boardsesh\.com|kilterboard\.io|kiltergrips\.com|tensionboardapp2?\.com|tensionclimbing\.com|moonboard\.com|moonclimbing\.com|boardlordz\.com|kilterboardapp\.com|play\.google\.com|strava\.com|youtube\.com|youtu\.be|bilibili\.com|b23\.tv|instagram\.com)$/.test(u.hostname))return toast('仅支持已知的攀岩板链接');
   stopAll();
   if(native)Board.open(u.href);else window.open(u.href,'_blank','noopener,noreferrer');
 }
@@ -86,7 +86,7 @@ function home(){
   ${saved.length?`<div class="bar"><h2>常用训练板</h2>${button('manage','管理','text')}</div><div class="list">${saved.slice(0,3).map((p,i)=>profileRow(p,i)).join('')}</div>`:''}
   <div class="bar"><h2>看岩点选板</h2>${button('guide','辨认技巧'+ico('arrow',15),'text')}</div>
   <div class="list">${brands.map(b=>listRow('brand',b,icons[b],names[b],hints[b])).join('')}</div>
-  <div class="spread gap">${button('tab',ico('pin',17)+'按上海岩馆找板','text','gyms')}${native?button('demo',demo?'退出模拟':'体验模拟扫描','text'):button('help','安卓使用说明','text')}</div>`;
+  <div class="spread gap">${button('tab',ico('pin',17)+'按岩馆找板','text','gyms')}${native?button('demo',demo?'退出模拟':'体验模拟扫描','text'):button('help','安卓使用说明','text')}</div>${button("spray","拍照创建自己的岩墙","minor")}`;
 }
 function profileRow(p,i,a='saved'){
   const l=layoutBy(p.layout);
@@ -162,7 +162,7 @@ function results(){
   }).join('')}</div>${link.message?`<div class="note gap">${esc(link.message)}</div>`:''}`;
 }
 function gymPage(){
-  return `<h1>上海岩馆</h1><p class="gap">按馆名或区域查找。公开目录可能滞后，请对照实物。</p><div class="search">${ico('search',19)}<input id="gymQ" type="search" value="${esc(query)}" placeholder="搜馆名、商场或区名" aria-label="搜索岩馆"></div>
+  return `<div class="spread"><h1>岩馆</h1>${button("directory","全球目录","compact")}</div><p class="gap">按馆名或区域查找。公开目录可能滞后，请对照实物。</p><div class="search">${ico('search',19)}<input id="gymQ" type="search" value="${esc(query)}" placeholder="搜馆名、商场或区名" aria-label="搜索岩馆"></div>
   <div class="chips gap">${['',...brands].map(b=>button('filter',({kilter:'Kilter',moon:'Moon',tension:'Tension'})[b]||'全部',filter===b?'on':'',b)).join('')}</div>
   <div id="gymRows" class="gap">${gymRows()}</div><div class="gap">${button('custom',ico('plus',18)+'保存自己的岩馆','minor')}</div>`;
 }
@@ -183,7 +183,7 @@ function editBoard(brand,opts={}){
   let canLink=d?d.brand!=='aurora':!!p?.device&&!p?.ambiguous;
   const candidates=[...saved.filter(x=>!x.device&&x.brand===brand),...gyms.filter(x=>x.brand===brand)].filter(x=>!x.layout||acceptsLayout(d,x.layout));
   draft.choices=candidates;
-  let src=g?`<div class="note"><strong>${esc(g.name)}</strong>${esc(g.note)}<br>${button('source','查看资料'+ico('external',14),'text',gyms.indexOf(g))}</div>`:'';
+  let src=g?`<div class="note"><strong>${esc(g.name)}</strong>${esc(g.note)}<br>${gyms.includes(g)?button('source','查看资料'+ico('external',14),'text',gyms.indexOf(g)):''}</div>`:'';
   sheet(names[brand],`<div class="stack">${src}
     ${d?`<div class="card"><div class="spread"><strong>${esc(d.name||'Aurora')}</strong><span class="pill">${demo?'模拟':d.rssi+' dBm'}</span></div><div id="linkInfo" class="gap">${linkInfo(d)}</div></div>`:''}
     ${identifyBox(hint,match)}
@@ -306,6 +306,12 @@ function autoCandidate(list,allowed){
   return list[0].id;
 }
 function handleEvent(e){
+  if(e.type==='deviceConflict'){
+    delete devices[e.id];canAuto=false;
+    if(tab==='home')render();
+    if(tab==='routes')Routes.onRadio(e);
+    return;
+  }
   if(e.type==='light')return Routes.onRadio(e);
   if(e.type==='device'){
     if(scanState!=='started'||!e.id||!Object.hasOwnProperty.call(names,e.brand))return;
@@ -337,6 +343,7 @@ window.coldStart=()=>{
 window.boardEvent=text=>{if(!demo)handleEvent(JSON.parse(text));};
 window.paused=()=>{canAuto=false;stopAll();if(tab==='routes')Routes.onRadio({type:'paused'});};
 window.goBack=()=>{
+  if(window.Spray?.back())return true;
   if(modal){closeSheet();return true;}
   if(tab==='routes'&&Routes.back())return true;
   if(tab!=='home'){goto('home');return true;}
@@ -357,12 +364,17 @@ function help(){
     <h3>03　离线选线</h3><p>${native?'安卓完整版内置三种板的 11 个线路包。第一次选墙面时自动解压，之后可离线搜索线路名或定线员，按难度和角度筛选。点「在线更新」可更新当前墙面或一键检查全部线路包。':'网页预览提供 55 条 40° 示例线路。安卓完整版内置 11 个线路包，可离线选线、联网检查更新。'}</p>
     <h3>04　点灯</h3><p>打开线路，选中同一品牌的灯控设备，核对布局和角度，确认墙上无人后再点灯。切换线路和重连不会自动换灯。闲置两分钟或退到后台时断开连接。</p>
     <h3>05　自定义与训练</h3><p>可直接点岩点定线，也可把社区线路复制成自己的版本。先选角色，再点岩点。保存的线路、收藏、设备和训练记录仅存本机，卸载后清除。</p>
-    <small>岩见 0.3.0　·　独立工具。Climb data from Boardsesh。板型及蓝牙协议参考 Boardsesh，遵循 Apache 2.0，版权和变更说明随应用附带。</small></div>`);
+    <h3>06　一起练</h3><p>线路库 → 多人。房主和队友连同一个可信 Wi-Fi 或热点。队友用系统相机扫码，房主同意后即可一起排队。房主退到后台时房间结束。</p><h3>07　筛选与训练</h3><p>点「岩点筛选」指定必含、避开的点或框选范围。打开线路加入待爬后，在训练页按队列开始计划。只有主动开启锁屏切线才会申请通知权限。</p><small>岩见 0.4.0　·　独立工具。Climb data from Boardsesh。板型及蓝牙协议参考 Boardsesh，遵循 Apache 2.0，版权和变更说明随应用附带。</small></div>`);
 }
+window.trainingFile=json=>{const file=JSON.parse(json);window.Training.onFile(file.text,file.name);};
+window.wallPhoto=data=>window.Spray.onPhoto(data);
 function action(a,v){
+  if(a.startsWith('beta-'))return window.Beta.action(a,v);
   if(a.startsWith('r-'))return Routes.action(a.slice(2),v);
   if(a.startsWith('log-'))return window.Logbook.action(a,v);
   switch(a){
+    case 'spray':stopAll();return window.Spray?.open();
+    case 'directory':return window.GymDirectory?.open();
     case 'tab':return goto(v);
     case 'close':return closeSheet();
     case 'help':stop();render();return help();

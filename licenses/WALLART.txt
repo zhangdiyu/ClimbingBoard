@@ -1,0 +1,22 @@
+ClimbingBoard offline hold silhouettes
+--------------------------------------
+Adapted from static placement geometry by Boardsesh and its contributors.
+Source revision f017a53f4d2adc3beb682074f941fc68c409c410
+https://github.com/boardsesh/boardsesh/tree/f017a53f4d2adc3beb682074f941fc68c409c410/packages/shared/board-art-geometry/src/generated
+Upstream code license: Apache License 2.0 (Boardsesh-APACHE-2.0.txt).
+
+ClimbingBoard selected the 17 layout/size pairs in holds.js, filtered the
+numeric outlines by placement ID, transformed radius units to the local
+coordinate system, rounded each axis to 1/100 of a cell (8 inches on Aurora),
+and encoded the resulting polygons in assets/wallart.js. See tools/wallart.js.
+The transformation follows packages/shared/board-render/src/board-details.ts
+and packages/shared/board-config/src/{board-image-dimensions,moonboard-config,
+moonboard-metadata}.ts in that revision. A hold is shown in its installed
+orientation, including when a mirrored route selects a different placement.
+Only the numeric outlines are used. Colors are local UI choices. No vendor
+photo, illustration, or logo is bundled here. Board names denote compatibility.
+
+The coverage is 6,200 of 6,251 selectable placements across these layouts.
+Kilter 12 x 14 (1-7) has no outline for placements 1396 through 1446.
+Those 51 positions are marked as rings when unselected. These shapes are
+visual guides, not a new BLE mapping or a guarantee of on-site alignment.

@@ -14,6 +14,7 @@
   const byId = id => document.getElementById('log-' + id);
   const profile = () => typeof window.currentProfile === 'function' ? window.currentProfile() : null;
   let items = [], filter = 'all', query = '', snapshot = null, warning = '', moved = '';
+  let pageSize = 40, progressIndex = null;
 
   function link(raw) {
     if (!/^https:\/\/[a-z0-9.-]+(?:[/?#]|$)/i.test(raw) || /[\\\s\u0000-\u001f]/.test(raw)) return null;
@@ -45,11 +46,13 @@
   function refresh() {
     try {
       const raw = window.localStorage.getItem(KEY);
+      if (progressIndex && !warning && raw === snapshot) return;
       const data = raw === null ? [] : JSON.parse(raw);
       if (!Array.isArray(data) || !data.every(validItem) || new Set(data.map(r => r.id)).size !== data.length) {
         throw new Error('invalid');
       }
       items = data;
+      progressIndex = null;
       snapshot = raw;
       warning = '';
     } catch (_) {
@@ -67,6 +70,7 @@
       const raw = JSON.stringify(next);
       window.localStorage.setItem(KEY, raw);
       items = next;
+      progressIndex = null;
       snapshot = raw;
       return true;
     } catch (_) {
@@ -76,6 +80,47 @@
   }
 
   const status = r => !r.tries.length ? 'saved' : r.tries.some(t => t.sent) ? 'sent' : 'trying';
+  // Scope completions to a wall, angle and side. Imported UUIDs without a
+  // layout identify the same catalog climb at compatible sizes of that board.
+  const scope = (b,l,a,m) => JSON.stringify([b,l,+a,!!m]);
+  function indexProgress() {
+    if (progressIndex) return;
+    refresh();
+    progressIndex = new Map();
+    if (warning) return;
+    for (const r of items) {
+      const ref = r.route || r.source;
+      if (!ref?.id || !r.tries.length) continue;
+      const key = scope(r.brand,ref.layout||'',r.angle,ref.mirrored);
+      const map = progressIndex.get(key) || new Map();
+      const id = String(ref.id);
+      if (map.get(id)!=='sent') map.set(id,status(r)==='sent'?'sent':'tried');
+      progressIndex.set(key,map);
+    }
+  }
+  function progressIds(brand,layout,angle,mirrored=false) {
+    indexProgress();
+    const ids = {tried:[],sent:[]};
+    const merged = new Map();
+    for (const key of [scope(brand,'',angle,mirrored),scope(brand,layout,angle,mirrored)]) {
+      for (const [id,v] of progressIndex.get(key)||[]) if (merged.get(id)!=='sent') merged.set(id,v);
+    }
+    for (const [id,v] of merged) ids[v].push(id);
+    return ids;
+  }
+  function progress(brand,layout,angle,routeId,mirrored=false) {
+    indexProgress();
+    const get = l => progressIndex.get(scope(brand,l,angle,mirrored))?.get(String(routeId));
+    const local = get(layout), external = get('');
+    return local==='sent'||external==='sent' ? 'sent' : local||external||'';
+  }
+  function replaceRecords(records) {
+    if (!Array.isArray(records) || !records.every(validItem) ||
+        new Set(records.map(r=>r.id)).size!==records.length) return false;
+    if (!write(records)) return false;
+    filter='all'; query=moved=''; pageSize=40;
+    return true;
+  }
   const dateKey = ms => {
     const d = new Date(ms);
     return [d.getFullYear(), String(d.getMonth()+1).padStart(2,'0'), String(d.getDate()).padStart(2,'0')].join('-');
@@ -118,7 +163,8 @@
     const undo = changed && !selected.includes(changed) ?
       `<div class="note spread"><span class="grow">${esc(changed.name)} 已移至「${filters[status(changed)]}」</span>
        ${btn('undo',changed.id,'text',ico('undo',15)+'撤销')}</div>` : '';
-    return undo + (selected.length ? selected.map(card).join('') :
+    return undo + (selected.length ? selected.slice(0,pageSize).map(card).join('') +
+      (selected.length>pageSize ? btn('more','','minor','显示更多 · 还有 '+(selected.length-pageSize)+' 条') : '') :
       `<div class="card empty">${ico('book',29)}<h3>${q ? '没找到匹配的线路' : '暂无' + filters[filter] + '线路'}</h3>
        ${btn('reset','','text','查看全部线路')}</div>`);
   }
@@ -192,6 +238,7 @@
     if (dup) return toast('此角度的链接已存为「'+dup.name+'」。');
     const entry = {id: id || Date.now().toString(36)+'-'+Math.random().toString(36).slice(2,10),
                    name, brand, grade, angle, url, tries: old ? old.tries : []};
+    if (old?.source && old.brand===brand && old.angle===angle) entry.source=old.source;
     if (old?.route) {
       if (old.brand!==brand || old.angle!==angle) return toast('已有岩点图的记录不能更换板型或角度');
       entry.route=old.route;
@@ -242,6 +289,9 @@
         `<div class="item"><span>${date}</span><small>${g.attempts} 次尝试 · ${g.sends} 次完攀</small></div>`).join('')}</div></div>`);
   }
   function action(act,arg='') {
+    if (act.startsWith('log-training-')) return window.Training?.action(act.slice(13),arg);
+    if (act==='log-more') { pageSize+=40; return render(); }
+    if (act==='log-filter'||act==='log-reset') pageSize=40;
     if (act==='log-add') return editor({});
     if (act==='log-filter' && own(filters,arg)) { filter=arg; moved=''; return render(); }
     if (act==='log-reset' || act==='log-retry') { filter='all'; query=''; moved=''; return render(); }
@@ -274,6 +324,7 @@
       tries.pop();
     } else tries.push({at:Date.now(),sent:act==='log-send'});
     if (!write(items.map(x=>x===r ? {...r,tries} : x))) return;
+    if (act!=='log-undo') window.Training?.afterAttempt(r);
     moved = act==='log-undo' ? '' : r.id;
     render();
     toast(act==='log-undo' ? '已撤销最近一次' : act==='log-send' ? '已记一次完攀' : '已记一次尝试');
@@ -282,6 +333,7 @@
   document.addEventListener('input', e => {
     if (e.target.id!=='log-search') return;
     query=e.target.value;
+    pageSize=40;
     moved='';
     const el=byId('list');
     if (el) el.innerHTML=list();
@@ -302,8 +354,14 @@
     const updated={...entry,tries:[...entry.tries,{at:Date.now(),sent}]};
     if(!validItem(updated))return toast('线路记录信息不完整，未保存');
     if(!write([updated,...items.filter(i=>i!==old)]))return;
+    window.Training?.afterAttempt(updated);
     filter='all';query=moved='';
     toast(sent?'已记录完攀':'已记录尝试');
   }
-  window.Logbook={render:page,action,share,refresh,record};
+  window.addEventListener?.('storage', e=>{ if(e.key===KEY||e.key===null)progressIndex=null; });
+  window.Logbook={
+    render:()=> (window.Training?.toolbar()||'')+page(),action,share,refresh,record,
+    progress,progressIds,replaceRecords,validItem,
+    entries(){ refresh(); if(warning) throw Error(warning); return items; }
+  };
 }());

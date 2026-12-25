@@ -315,3 +315,21 @@ h2.break {font-size: clamp(20px, 5.4vw, 24px); line-height: 1.3}
   .routeFilters select {font-size: 13px}
 }
 .route-total {display:block; margin: 11px 2px -5px; font-size: 12px}
+/* Compact tools stay above the fold on small screens. */
+.desk-tools{display:grid;grid-template-columns:1.25fr 1fr 1.15fr .85fr;gap:5px;margin:9px 0}
+.desk-tools button{background:#e3eadf;border:1px solid #dce5d8;min-height:41px;font-size:13px;font-weight:650;line-height:1.2;gap:3px;border-radius:12px}
+.desk-tools button.on{color:var(--lime);background:var(--ink)}
+.queue-entry{display:flex;align-items:center;gap:6px;border-bottom:1px solid var(--faint);padding:6px 0}
+.queue-entry .text{padding:4px;flex:none;font-size:13px}
+.queue-entry .q-name{flex:1;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;overflow-wrap:anywhere}
+.queue-entry .q-name small{color:var(--sub)}
+.pick-area{max-height:45vh;overflow:auto;border-radius:14px;background:#142e26}
+#filterMap{min-width:100%;line-height:0}
+#filterMap[style*="100%"] .board-map{max-height:45vh}
+#filterMap .board-map{touch-action:inherit}
+#areaMode,#groupName,#renameGroup,#betaUrl{flex:1;min-width:0;width:0}
+#boxOptions[hidden]{display:none}
+.reverse-wall{transform:scaleX(-1)}
+.reverse-wall text{transform:scaleX(-1);transform-box:fill-box;transform-origin:center}
+[data-act="spray"]{width:100%;margin:10px 0}
+@media(max-width:365px){.desk-tools button{font-size:12px}.desk-tools svg{display:none}.queue-entry{gap:2px}}

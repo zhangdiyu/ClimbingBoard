@@ -33,8 +33,13 @@ final class BoardMatcher {
             + " ?(?:(2016|2017|2019|2020|2024|2025) )?([a-f0-9]{12}|[0-9]{4,11})?");
     private static final Pattern WALL = Pattern.compile(
             "(?:(kilter|tension)( ?board)?|tb([12])) ?(.*)");
-    private static final Pattern DIMENSION = Pattern.compile(
-            " ?([0-9]{1,2}) ?(?:['′]|ft)? ?[x×] ?([0-9]{1,2}) ?(?:['′]|ft)?$");
+    private static final String SIZE = "([0-9]{1,2}) ?(?:['′]|ft)? ?[x×] ?([0-9]{1,2}) ?(?:['′]|ft)?";
+    private static final Pattern DIMENSION = Pattern.compile(" ?" + SIZE + "$");
+    // Some wall names put the dimensions before the layout description.
+    // Reorder only these exact labels, then apply the usual brand/size rules.
+    private static final Pattern SIZE_FIRST = Pattern.compile(
+            "(?:(tb[12]|[12]) )?" + SIZE
+            + " (mirror|spray|original|full wall|home ?wall(?: full ride)?|full ride)");
     private static final Pattern TENSION = Pattern.compile(
             "(?:(?:tb)?([12]))? ?(mirror|spray|original|full wall)?");
     private static final Pattern OTHER_BOARD = Pattern.compile(
@@ -103,6 +108,11 @@ final class BoardMatcher {
 
     private static BoardMatcher wall(String name, String serial, Matcher wall, boolean aurora) {
         String label = wall.group(4);
+        Matcher reversed = SIZE_FIRST.matcher(label);
+        if (reversed.matches()) {
+            label = (reversed.group(1) == null ? "" : reversed.group(1) + " ")
+                    + reversed.group(4) + " " + reversed.group(2) + "x" + reversed.group(3);
+        }
         String size = "";
         Matcher dimensions = DIMENSION.matcher(label);
         if (dimensions.find()) {
@@ -155,6 +165,36 @@ final class BoardMatcher {
                 return new BoardMatcher(name, "tension", serial, "tm" + suffix, "ts" + suffix);
             default: return null;
         }
+    }
+
+    private String protocolSuffix() {
+        int i = name.lastIndexOf('@');
+        return i < 0 ? "" : name.substring(i);
+    }
+
+    /**
+     * Only compare packets for the same address in one scan. A controller can
+     * alternate a full label with a short one. Never construct a new identity
+     * from parts of different packets. A null result quarantines that address.
+     */
+    static BoardMatcher reconcile(BoardMatcher previous, BoardMatcher latest) {
+        if ("aurora".equals(latest.brand)) {
+            if ("moon".equals(previous.brand)) return null;
+            return "aurora".equals(previous.brand) ? latest : previous;
+        }
+        if ("aurora".equals(previous.brand)) return "moon".equals(latest.brand) ? null : latest;
+        if (!previous.brand.equals(latest.brand)) return null;
+        if (previous.name.equals(latest.name)) return latest;
+        if (!previous.serial.equals(latest.serial) || !previous.protocolSuffix().equals(latest.protocolSuffix()))
+            return null;
+        if ("moon".equals(latest.brand) && previous.name.toLowerCase(Locale.ROOT).contains("pro")
+                != latest.name.toLowerCase(Locale.ROOT).contains("pro")) return null;
+        if (previous.layouts.equals(latest.layouts)) return latest;
+        if (latest.serial.isEmpty()) return null;
+        if (latest.layouts.isEmpty() || latest.layouts.containsAll(previous.layouts) && !previous.layouts.isEmpty())
+            return previous;
+        if (previous.layouts.isEmpty() || previous.layouts.containsAll(latest.layouts)) return latest;
+        return null;
     }
 
     boolean supportsRows(int rows) {

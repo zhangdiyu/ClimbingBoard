@@ -20,8 +20,11 @@ public final class MainActivity extends Activity {
     private BoardRadio radio;
     private AngleMeter meter;
     private SnapshotStore catalog;
+    private LocalRoom room;
+    private QueueNotification queue;
+    private FileExchange.Picker picker;
     private boolean ready, foreground, wantScan, asking;
-    private String incoming;
+    private String incoming,pendingFn,pendingData;
     @Override public void onCreate(Bundle state) {
         super.onCreate(state);
         FrameLayout frame=new FrameLayout(this);
@@ -37,6 +40,12 @@ public final class MainActivity extends Activity {
             });
         }
         setContentView(frame);
+        room=new LocalRoom(json->runOnUiThread(()->emit("roomEvent",json)));
+        queue=new QueueNotification(this,id->emit("lockChanged",id));
+        picker=new FileExchange.Picker(this,(fn,data)->runOnUiThread(()->{
+            if(ready)emit(fn,data);else{pendingFn=fn;pendingData=data;}
+        }));
+        if(state!=null)picker.restore(state);
         catalog=new SnapshotStore(this,json->runOnUiThread(()->emit("catalogEvent",json)));
         meter=new AngleMeter(this,json->emit("measurement",json));
         radio=new BoardRadio(this,json->runOnUiThread(()->emit("boardEvent",json)));
@@ -55,7 +64,8 @@ public final class MainActivity extends Activity {
             }
             @Override public void onPageFinished(WebView v,String u){
                 ready=true;
-                if(incoming!=null)deliver();
+                if(pendingFn!=null){emit(pendingFn,pendingData);pendingFn=pendingData=null;}
+                else if(incoming!=null)deliver();
                 else if(Intent.ACTION_MAIN.equals(getIntent().getAction()))emit("coldStart","");
             }
         });
@@ -94,10 +104,10 @@ public final class MainActivity extends Activity {
     @Override protected void onPause(){foreground=false;meter.stop();radio.release();emit("meterCancelled","");super.onPause();}
     @Override protected void onStop(){
         if(!asking){emit("paused","");radio.stop();radio.release();}
-        super.onStop();
+        room.close();super.onStop();
     }
     @Override protected void onDestroy(){
-        ready=false;catalog.close();meter.stop();radio.close();web.removeJavascriptInterface("Board");web.destroy();web=null;super.onDestroy();
+        ready=false;room.close();queue.close();picker.close();catalog.close();meter.stop();radio.close();web.removeJavascriptInterface("Board");web.destroy();web=null;super.onDestroy();
     }
     private void startScan(boolean ask){
         if(!foreground)return;
@@ -113,7 +123,16 @@ public final class MainActivity extends Activity {
     }
     @Override public void onRequestPermissionsResult(int req,String[] perms,int[] result){
         super.onRequestPermissionsResult(req,perms,result);
+        if(req==96)queue.permission();
         if(req==95){asking=false;if(foreground)startScan(false);else wantScan=true;}
+    }
+    @Override protected void onSaveInstanceState(Bundle state){
+        super.onSaveInstanceState(state);
+        picker.snapshot(state);
+    }
+    @Override protected void onActivityResult(int req,int code,Intent data){
+        super.onActivityResult(req,code,data);
+        picker.result(req,code,data);
     }
     private void launch(Intent i){
         if(!foreground)return;
@@ -127,12 +146,32 @@ public final class MainActivity extends Activity {
         if(!"https".equals(uri.getScheme()) || uri.getUserInfo()!=null || uri.getPort()!=-1 || address.length()>1800)return;
         String host=uri.getHost();
         if(host==null || !host.equals(uri.getEncodedAuthority()))return;
-        for(String d:new String[]{"boardsesh.com","kilterboard.io","kiltergrips.com","tensionboardapp2.com","tensionboardapp.com","tensionclimbing.com","moonboard.com","moonclimbing.com","boardlordz.com","kilterboardapp.com","play.google.com"}){
+        for(String d:new String[]{"boardsesh.com","kilterboard.io","kiltergrips.com","tensionboardapp2.com","tensionboardapp.com","tensionclimbing.com","moonboard.com","moonclimbing.com","boardlordz.com","kilterboardapp.com","play.google.com","strava.com"}){
             if(host.equals(d)||host.endsWith("."+d)){launch(new Intent(Intent.ACTION_VIEW,uri));return;}
         }
         Toast.makeText(this,"仅支持已知的攀岩板链接",Toast.LENGTH_SHORT).show();
     }
     private final class Bridge {
+        @JavascriptInterface public void room(String req){
+            runOnUiThread(()->{if(foreground&&req!=null)room.request(req);});
+        }
+        @JavascriptInterface public void lockQueue(String data){
+            runOnUiThread(()->{if(web!=null&&data!=null&&data.length()<250000)queue.set(data);});
+        }
+        @JavascriptInterface public void stopLock(){runOnUiThread(()->queue.clear());}
+        @JavascriptInterface public void photo(String mode){runOnUiThread(()->{if(foreground)picker.photo(mode);});}
+        @JavascriptInterface public void readDoc(String target){
+            runOnUiThread(()->{if(foreground&&"training".equals(target))picker.read();});
+        }
+        @JavascriptInterface public void saveDoc(String file,String type,String text){
+            runOnUiThread(()->{if(foreground)picker.save(file,type,text,false);});
+        }
+        @JavascriptInterface public void shareDoc(String file,String type,String text){
+            runOnUiThread(()->{if(foreground)picker.save(file,type,text,true);});
+        }
+        @JavascriptInterface public void video(String url){
+            runOnUiThread(()->{if(foreground)VideoPage.show(MainActivity.this,url);});
+        }
         @JavascriptInterface public void measure(){runOnUiThread(()->{if(foreground)meter.start();});}
         @JavascriptInterface public void cancelMeasure(){runOnUiThread(()->meter.stop());}
         @JavascriptInterface public void scan(){runOnUiThread(()->startScan(true));}
@@ -141,7 +180,7 @@ public final class MainActivity extends Activity {
         @JavascriptInterface public void release(){runOnUiThread(()->radio.release());}
         @JavascriptInterface public int api(){return Build.VERSION.SDK_INT;}
         @JavascriptInterface public void catalog(String req){
-            if(req!=null && req.length()<=4096)catalog.request(req);
+            if(req!=null && req.length()<=4*1024*1024)catalog.request(req);
         }
         @JavascriptInterface public void light(String id,String brand,String payload){
             runOnUiThread(()->{if(foreground)radio.light(id,brand,payload);});

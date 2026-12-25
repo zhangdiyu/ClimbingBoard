@@ -36,8 +36,10 @@ import java.io.IOException;
 import java.io.StringReader;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 /** Foreground-only BLE discovery and GATT sessions. Only light() initiates a route write. */
@@ -300,6 +302,7 @@ public final class BoardRadio {
 
     private final class Search extends ScanCallback {
         final BluetoothLeScanner scanner;
+        final Set<String> conflicts = new HashSet<>();
         final Runnable timeout = () -> {
             if (search != this) return;
             String error;
@@ -311,8 +314,9 @@ public final class BoardRadio {
             if (error != null) end("error", error);
             else {
                 end(null, null);
-                emit("type", "scan", "state", "finished", "complete", true,
-                        "message", candidates.isEmpty() ? "未发现训练板，请靠近已通电的灯控盒再试" : "扫描完成");
+                emit("type", "scan", "state", "finished", "complete", conflicts.isEmpty(),
+                        "message", !conflicts.isEmpty() ? "有灯控广播信息冲突，已隐藏并暂停自动连接，请靠近目标板重新扫描"
+                        : candidates.isEmpty() ? "未发现训练板，请靠近已通电的灯控盒再试" : "扫描完成");
             }
         };
 
@@ -354,10 +358,20 @@ public final class BoardRadio {
                 end("error", ex instanceof SecurityException ? permissionHint() : "无法生成本机设备标识");
                 return;
             }
+            if (conflicts.contains(id)) return;
             Candidate previous = candidates.get(id);
             long now = SystemClock.elapsedRealtime();
             if (previous != null) {
-                if ("aurora".equals(match.brand) && !"aurora".equals(previous.match.brand)) return;
+                match = BoardMatcher.reconcile(previous.match, match);
+                if (match == null) {
+                    conflicts.add(id);
+                    candidates.remove(id);
+                    emit("type", "deviceConflict", "id", id);
+                    return;
+                }
+                // An anonymous Aurora service packet is not a replacement
+                // for a controller's actual connectable advertisement.
+                if (match == previous.match && record.getDeviceName() == null) return;
                 if (previous.match.name.equals(match.name) && previous.connectable == result.isConnectable()
                         && now - previous.seen < 300) return;
             }
