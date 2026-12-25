@@ -1,0 +1,103 @@
+name: Publish the verified Android 0.4.2 beta
+on:
+  push:
+    branches: ['delivery/verify-v0.4.2-25d68b5']
+    paths: ['.github/workflows/deliver-v042.yml']
+permissions:
+  contents: write
+  actions: read
+jobs:
+  release:
+    if: github.repository == 'zhangdiyu/ClimbingBoard' && github.ref == 'refs/heads/delivery/verify-v0.4.2-25d68b5'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 16
+    env:
+      VERSION_COMMIT: 'a912a3ee4d3004950072305f7fb8560ba891b0c6'
+      APK: ClimbingBoard-0.4.2.apk
+      APK_SHA: '3ba887c1d6d39e70671d2eb3bc9449cfd254a359f72edc7d6cfb98cd14b93a3b'
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Confirm emulator checks passed for source and upgrade
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          for run in 51746850821 51746850806 51746860918; do
+            for n in $(seq 1 56); do
+              outcome=$(gh api "repos/$GITHUB_REPOSITORY/actions/runs/$run" --jq '.conclusion // "waiting"')
+              if [ "$outcome" != waiting ]; then break; fi
+              sleep 12
+            done
+            echo "Run $run finished with $outcome"
+            test "$outcome" = success
+          done
+      - name: Retrieve the original public catalog data
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          gh api "repos/$GITHUB_REPOSITORY/actions/artifacts/17820447951/zip" > catalogs.zip
+          echo "518d706bc1530655f8f56cfa098f9a05f6dc3d642a320fc789349e8765c53a52  catalogs.zip" | sha256sum --check
+      - name: Restore the byte-identical APK and verify the Android signature
+        run: |
+          set -euo pipefail
+          python3 shipment/restore.py
+          echo "$APK_SHA  $APK" > "$APK.sha256"
+          sha256sum --check "$APK.sha256"
+          signer=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -1)
+          "$signer" verify --verbose --print-certs "$APK" | tee verification.txt
+          grep -F 'certificate SHA-256 digest: 230b5ace17c85f49725065446a3547556446baccab17704d493d7ab0c9b9df2c' verification.txt
+      - name: Upload draft and verify the downloaded asset before publishing
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY"
+          test "$(gh api "$api/git/ref/heads/main" --jq .object.sha)" = "$VERSION_COMMIT"
+          gh api "$api/releases" | jq -e 'all(.[]; .tag_name != "v0.4.2")'
+          gh api "$api/tags" | jq -e 'all(.[]; .name != "v0.4.2")'
+          gh release create v0.4.2 "$APK" "$APK.sha256" --repo "$GITHUB_REPOSITORY" --draft --prerelease --target "$VERSION_COMMIT" --title "岩见 ClimbingBoard 0.4.2 · Android Beta" --notes-file shipment/notes.md
+          gh api "$api/releases" | jq -e '.[] | select(.tag_name=="v0.4.2" and .draft)' > draft.json
+          id=$(jq -er '.id' draft.json)
+          asset=$(jq -er --arg name "$APK" '.assets[] | select(.name==$name and .size==165767190 and .state=="uploaded") | .id' draft.json)
+          gh api "$api/releases/assets/$asset" -H "Accept: application/octet-stream" > verified.apk
+          cmp "$APK" verified.apk
+          sha256sum verified.apk
+          gh api -X PATCH "$api/releases/$id" -F draft=false -F prerelease=true -f make_latest=false --jq .html_url
+          gh api "$api/releases/tags/v0.4.2" --jq '.assets[] | [.name,.size,.digest,.browser_download_url] | @tsv'
+      - name: Verify the anonymous public download
+        run: |
+          set -euo pipefail
+          curl --proto '=https' -fsSL --retry 4 --retry-all-errors "https://github.com/$GITHUB_REPOSITORY/releases/download/v0.4.2/$APK" -o public.apk
+          cmp "$APK" public.apk
+          echo "$APK_SHA  public.apk" | sha256sum -c
+
+  images:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    timeout-minutes: 5
+    steps:
+      - name: Compare public guide screenshots with the 11 originals
+        shell: bash
+        run: |
+          set -euo pipefail
+          cat > expected.sha256 <<'HASHES'
+          faac1a9cc2b386747a242af7a2378be3408a772377f1612be7fdebc1e2c7835e  detail.png
+          e8fa9b4db6a032f3d5967e95b3dae6ec383ac6ddf37fa013f2bd98de37c25922  discovery.png
+          ae8adb2336e68bd6adaa4532be6c91403ac07e0dae5b0b1ca6f799dedeb98d20  editor.png
+          b6ce20fecae1a41b09312e5ea212429518082d398cb88dcd601d9b779c2585bc  filters.png
+          161063f49d820b520322895e6779dd45b0e4be9181704ce67382a6dcc3c1f67c  gyms.png
+          033dcaf9f405157dcd1627c03c629fe3ca5e6dd031561a9ce229f0aaf41a6f48  home.png
+          d53062d5f1d1d1076c942772ca3ccc73349b9130511458fbf1404bd648d29bea  list.png
+          e3d492fb64c1995d21cdadc9ca977dab0fd1da7313ed1b63688051f2148a7d9b  queue.png
+          9470fd7cd37f8d1c1ad49cf588af6828bdf7f00b3f8fd1569abc98a5df71d98f  recognition.png
+          48794068c9298b79ab270c826f1ea9da0dadda22324111e170cdff7004bece40  room.png
+          7dfe1fe51baa11ee175f63c45048e7cfe3a3f3683978fb86f79acd5bbefb7f08  update.png
+          HASHES
+          while read -r hash name; do
+            curl --proto '=https' -fsSL --retry 3 --retry-all-errors "https://zhangdiyu.github.io/ClimbingBoard/images/$name" -o "$name"
+          done < expected.sha256
+          sha256sum -c expected.sha256
