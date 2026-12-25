@@ -258,7 +258,16 @@ def exercise_host(pid):
         raise RuntimeError("Failed to start the host on the virtual Wi-Fi network") from None
     back()
     shell("input", "keyevent", "KEYCODE_HOME")
-    time.sleep(1)
+    # A fast relaunch can cancel the Home animation before Android dispatches
+    # onStop. Confirm the system actually stopped the activity under test.
+    deadline = time.monotonic() + 25
+    while True:
+        activity = shell("dumpsys", "activity", PACKAGE)
+        if "mStopped=true" in activity or re.search(r"\b(?:mState|state)=STOPPED\b", activity):
+            break
+        ensure(time.monotonic() < deadline, "Home never stopped the host activity")
+        time.sleep(0.4)
+    print("PASS  Android reports the host activity stopped")
     ensure(start() == pid, "Host process exited unexpectedly")
     wait(pid, "多人", tap=True)
     wait(pid, "创建本地房间")

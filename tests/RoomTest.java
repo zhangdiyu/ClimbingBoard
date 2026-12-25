@@ -116,7 +116,10 @@ public class RoomTest {
         private void emit(String message) {
             if (message.startsWith("started|")) {
                 authority=URI.create(message.split("[|]")[1]).getAuthority();
+                // Publish the invitation before acknowledging asynchronous startup.
+                reply("event",message);
                 ready.countDown();
+                return;
             }
             reply("event",message);
         }
