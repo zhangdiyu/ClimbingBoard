@@ -1,0 +1,271 @@
+/* Route library. Keep the current board and angle together above the filters. */
+[data-act="r-new"].compact {
+  flex: none;
+  gap: 4px;
+  min-height: 42px;
+  padding: 0 15px;
+  background: var(--lime);
+  border-radius: 14px;
+  font-size: 14px;
+  font-weight: 750;
+}
+.board-select {
+  width: 100%;
+  min-height: 72px;
+  padding: 10px 14px 10px 11px;
+  gap: 12px;
+  text-align: left;
+  border-radius: 18px;
+  border: 1px solid var(--faint);
+  background: #fff;
+}
+.board-select .boardmini {width: 43px; height: 49px; border-radius: 9px}
+.board-select strong {font-size: 16px; letter-spacing: -.2px}
+.board-select small {line-height: 1.4; margin-top: 2px}
+.board-select b {
+  margin-left: auto;
+  font-size: 23px;
+  letter-spacing: -.7px;
+  font-variant-numeric: tabular-nums;
+}
+.board-select > svg:last-child {width: 16px; height: 16px; color: var(--sub)}
+#catalogSync {
+  min-height: 43px;
+  gap: 5px;
+  padding-left: 3px;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--sub);
+}
+#catalogSync > span {flex: 1; min-width: 0; overflow-wrap: anywhere}
+#catalogSync button {flex: none; padding: 0 4px; min-height: 43px}
+#catalogSync [data-act="r-removeDb"] {width: 38px; color: var(--sub)}
+#catalogSync + .chips {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  background: #e8ece3;
+  border-radius: 15px;
+  padding: 3px;
+  gap: 2px;
+  overflow: visible;
+}
+#catalogSync + .chips button {
+  background: transparent;
+  border: 0;
+  border-radius: 12px;
+  padding: 0 3px;
+  color: var(--sub);
+  font-size: 14px;
+}
+#catalogSync + .chips button.on {
+  color: var(--ink);
+  background: white;
+  box-shadow: 0 1px 4px #18281d14;
+}
+#catalogSync ~ .search {margin-top: 12px}
+#catalogSync ~ .search svg {pointer-events: none; width: 19px; height: 19px}
+#routeQ {min-height: 46px}
+.routeFilters {gap: 8px; margin-top: 8px}
+.routeFilters select {
+  min-height: 43px;
+  margin: 0;
+  padding: 8px 10px;
+  font-size: 14px;
+  font-weight: 600;
+}
+#routeRows .stack {gap: 10px}
+#routeRows .hint {overflow-wrap: anywhere}
+#routeRows [data-act="r-retry"] {display: flex; min-height: 38px}
+#routeRows .byline {
+  padding: 6px 0 calc(6px + env(safe-area-inset-bottom));
+  text-align: center;
+  font-size: 11px;
+}
+.route-card {
+  width: 100%;
+  min-width: 0;
+  min-height: 100px;
+  padding: 11px 14px 11px 11px;
+  border-radius: 18px;
+  background: var(--ink);
+  color: #f8fcf5;
+  text-align: left;
+  gap: 13px;
+  font-variant-numeric: tabular-nums;
+}
+.route-card:active {background: #214339}
+.route-card .grow {display: grid; grid-template-columns: minmax(0, 1fr); gap: 3px}
+.route-card strong {
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  font-size: 16px;
+  font-weight: 700;
+  line-height: 1.3;
+  letter-spacing: -.2px;
+}
+.route-card small {font-size: 12px; color: #c4d7cb; line-height: 1.45}
+.route-card small:first-of-type {overflow: hidden; white-space: nowrap; text-overflow: ellipsis}
+.route-card small:last-of-type {color: #e5eddf; font-variant-numeric: tabular-nums}
+.route-mini {
+  flex: none;
+  width: clamp(66px, 19vw, 84px);
+  height: clamp(78px, 22vw, 94px);
+  padding: 4px;
+  border: 1px solid #3b584c;
+  border-radius: 11px;
+  background: #0d211b;
+}
+.vgrade {
+  display: inline-flex;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  min-width: 40px;
+  min-height: 30px;
+  border-radius: 10px;
+  background: var(--lime);
+  color: var(--ink);
+  padding: 5px 9px;
+  font: 800 15px/1.25 -apple-system,BlinkMacSystemFont,"PingFang SC",sans-serif;
+  white-space: nowrap;
+}
+.route-card .vgrade {align-self: flex-start; margin-top: 2px}
+
+/* The detail page has its own back button in the first row. */
+#page:has(#roleBar) #top {display: none}
+#main:has(#roleBar) {padding: 4px 0 env(safe-area-inset-bottom)}
+#main:has(#roleBar) > .spread:first-child > small {text-align: right; overflow-wrap: anywhere}
+#main:has(#roleBar) > small {overflow-wrap: anywhere; margin-top: 4px}
+[data-act="r-back"], [data-act="r-undo"], [data-act="r-disconnect"] {flex: none; min-width: 48px}
+[data-act="r-back"] {margin-left: -5px}
+.break {overflow-wrap: anywhere; min-width: 0}
+h2.break {font-size: clamp(20px, 5.4vw, 24px); line-height: 1.3}
+#roleBar {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  margin-top: 5px;
+  background: var(--bg);
+  padding: 6px 0;
+}
+#roleBar .tools {
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(0, 1fr);
+  align-items: center;
+  gap: 4px;
+}
+#roleBar .tools > * {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  min-width: 0;
+  min-height: 32px;
+  padding: 0;
+  font-size: 13px;
+  font-weight: 650;
+  white-space: nowrap;
+}
+#roleBar .tools i {
+  display: inline-grid;
+  place-items: center;
+  width: 19px;
+  height: 19px;
+  flex: none;
+  color: #102921;
+  border-radius: 50%;
+  font: 800 11px/1 sans-serif;
+  box-shadow: inset 0 0 0 1px #1029211a;
+}
+#roleBar .tools > button {
+  min-height: 45px;
+  background: #e8ede5;
+  border-radius: 12px;
+}
+#roleBar .tools > button.chosen {color: white; background: var(--ink)}
+#roleBar .tools > [data-arg="erase"] {color: #8c392e; background: #f6e8e2}
+#roleBar .tools > [data-arg="erase"].chosen {background: #893927; color: white}
+
+/* Keep the drawing's viewBox intact for SVG hit testing. Only the frame scrolls. */
+.map-area {--map-height: clamp(250px, 49vh, 530px); min-width: 0}
+.map-frame {
+  width: 100%;
+  max-height: var(--map-height);
+  overflow: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: thin;
+  scrollbar-color: #688b7b #112820;
+  -webkit-overflow-scrolling: touch;
+  background: #112820;
+  border-radius: 18px;
+  color: #cde3d6;
+}
+.map-size {min-width: 100%}
+.board-map {
+  display: block;
+  width: 100%;
+  height: auto;
+  touch-action: pan-x pan-y;
+  user-select: none;
+}
+.map-size[style*="100%"] > .board-map {max-height: var(--map-height)}
+.board-map > * {pointer-events: none}
+#roleBar:has(button) + .map-area .board-map {cursor: crosshair}
+.map-area > .spread {gap: 6px; min-height: 44px}
+#holdSummary {
+  font-variant-numeric: tabular-nums;
+  min-width: 0;
+  overflow-wrap: anywhere;
+  padding-left: 2px;
+}
+[data-act="r-zoom"] {flex: none; min-width: 70px; justify-content: flex-end}
+#lampBlock {margin-top: 2px; gap: 8px}
+#lampBlock small, #lampBlock p {overflow-wrap: anywhere}
+#lamp + .row {gap: 6px; margin: 5px 0 8px}
+#lamp + .row > .text {border-radius: 12px; background: #e8ede5}
+#lamp ~ .row button {gap: 5px; white-space: nowrap}
+#lamp ~ .row.gap {margin-top: 5px}
+.map-area + .stack > .row {align-items: flex-end}
+.map-area + .stack label {min-width: 0}
+.map-area + .stack label.rname {flex: 2}
+.map-area + .stack label:last-child {min-width: 94px; max-width: 125px}
+#rname, #rgrade {scroll-margin-block: 72px 110px}
+#rgrade {padding-inline: 8px}
+[data-act="r-send"], [data-act="r-save"] {min-height: 50px}
+[data-act="r-connect"] {border: 1px solid var(--faint); border-radius: 16px; background: white}
+[data-act="r-connect"] > svg {width: 20px; height: 20px}
+#rnote {overflow-wrap: anywhere}
+
+@media (max-height: 745px) {
+  #roleBar:has(button) + .map-area {--map-height: clamp(220px, 39vh, 310px)}
+  #main:has(#roleBar) > p:not(.hint) {font-size: 12px; line-height: 1.45}
+  .map-area + .stack {gap: 8px}
+  #rname, #rgrade {min-height: 44px; padding-block: 8px; margin-top: 3px}
+  .map-area + .stack > [data-act="r-save"] {min-height: 46px}
+}
+@media (max-height: 490px) {
+  #roleBar {position: static}
+  .map-area {--map-height: 68vh}
+}
+@media (max-width: 379px) {
+  .route-card {gap: 9px; padding: 10px}
+  .route-card strong {font-size: 15px}
+  .route-card small {font-size: 11.5px}
+  .route-card .vgrade {font-size: 13px; padding: 4px 7px; min-width: 35px}
+  .board-select {gap: 9px; padding-right: 11px}
+  .board-select b {font-size: 21px}
+  #roleBar .tools {gap: 3px}
+  #roleBar .tools > button {font-size: 12px; gap: 3px}
+  #catalogSync {font-size: 11.5px}
+  #catalogSync button {padding-inline: 2px}
+}
+@media (max-width: 342px) {
+  .route-mini {width: 57px; height: 73px}
+  #roleBar .tools > button {flex-direction: column; gap: 2px; min-height: 51px}
+  #roleBar .tools > * {font-size: 12px}
+  #catalogSync [data-act="r-removeDb"] {width: 32px}
+  .routeFilters select {font-size: 13px}
+}

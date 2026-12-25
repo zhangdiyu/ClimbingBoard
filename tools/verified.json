@@ -1,0 +1,72 @@
+{
+  "KilterBoard-2.14.0.xapk": {
+    "package": "com.kiltergrips.kilter_board_app",
+    "version": "2.14.0",
+    "versionCode": "91",
+    "bytes": 64914886,
+    "bundleSHA256": "7f3b5bbb8fb4a0dcece698c4ff79d7fa1b029d1ca77de7f1bfcca61117196b9f",
+    "certSHA256": "043b7954cc04546b6b5d147dc5ebadd09fb04f3a1fecb07d842b889a1c13fe13",
+    "certSHA1": "ae343a1a80a04ef9dfab27ec6ee6ec678e3e1dd7",
+    "splits": {
+      "com.kiltergrips.kilter_board_app.apk": "base",
+      "config.arm64_v8a.apk": "config.arm64_v8a",
+      "config.en.apk": "config.en",
+      "config.fr.apk": "config.fr",
+      "config.hdpi.apk": "config.hdpi"
+    },
+    "httpsViewPrefixes": [
+      "https://portal.kiltergrips.com/search/"
+    ]
+  },
+  "MoonBoard-1.3.82.xapk": {
+    "package": "com.trainingboard.moon",
+    "version": "1.3.82",
+    "versionCode": "382",
+    "bytes": 46691620,
+    "bundleSHA256": "4a20ef22e6605fcb66cbb8fe61762f77282b0bd47ac1d316977007cadf33e734",
+    "certSHA256": "9903070fe6cf4674e1a8875c07c911aa859a4fee666a8c83a409084d3ec94caf",
+    "certSHA1": "fa214b3f076f6f68b54657464f4caed14dd556e5",
+    "splits": {
+      "com.trainingboard.moon.apk": "base",
+      "config.arm64_v8a.apk": "config.arm64_v8a",
+      "config.en.apk": "config.en",
+      "config.mdpi.apk": "config.mdpi",
+      "config.zh.apk": "config.zh"
+    },
+    "httpsViewPrefixes": []
+  },
+  "TensionBoard-5.0.7.xapk": {
+    "package": "com.auroraclimbing.tensionboard2",
+    "version": "5.0.7",
+    "versionCode": "231",
+    "bytes": 66546416,
+    "bundleSHA256": "98ad4781940735e5aba68946f6af0a60bca69e48d366914a3f0314e1ddaca705",
+    "certSHA256": "fe6046005bbe0ff9297164921f3da72715062c7be0a2248f04ce7e394cc13e71",
+    "certSHA1": "1744640b6aa98daf6041e6d8d3d9aceab56f3d3c",
+    "splits": {
+      "com.auroraclimbing.tensionboard2.apk": "base",
+      "config.ja.apk": "config.ja",
+      "config.ko.apk": "config.ko",
+      "config.tr.apk": "config.tr",
+      "config.de.apk": "config.de",
+      "config.vi.apk": "config.vi",
+      "config.xxhdpi.apk": "config.xxhdpi",
+      "config.hi.apk": "config.hi",
+      "config.en.apk": "config.en",
+      "config.es.apk": "config.es",
+      "config.fr.apk": "config.fr",
+      "config.it.apk": "config.it",
+      "config.my.apk": "config.my",
+      "config.ru.apk": "config.ru",
+      "config.th.apk": "config.th",
+      "config.ar.apk": "config.ar",
+      "config.pt.apk": "config.pt",
+      "config.zh.apk": "config.zh",
+      "config.in.apk": "config.in"
+    },
+    "httpsViewPrefixes": [
+      "https://tensionboardapp2.com/climbs",
+      "https://tensionboardapp2.com/circuits"
+    ]
+  }
+}
