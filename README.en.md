@@ -6,11 +6,11 @@
 
 Find climbs, light up holds and log your sessions on **Kilter Board, Tension Board and MoonBoard** from one Android app. Even without a signal at the gym, you can search community problems, view hold diagrams and set your own climbs. No account or manufacturer app required.
 
-**0.4.0 beta** · Android 8+ · 17 board configurations · 11 built-in climb packs
+**0.4.2 beta** · Android 8+ · 17 board configurations · 11 built-in climb packs
 
-**[Download Android APK · 165.8 MB](https://github.com/zhangdiyu/ClimbingBoard/releases/download/v0.4.0/ClimbingBoard-0.4.0.apk)** · [Release notes](https://github.com/zhangdiyu/ClimbingBoard/releases/tag/v0.4.0) · [SHA-256 checksum](https://github.com/zhangdiyu/ClimbingBoard/releases/download/v0.4.0/ClimbingBoard-0.4.0.apk.sha256)
+**[Download Android APK · 165.8 MB](https://github.com/zhangdiyu/ClimbingBoard/releases/download/v0.4.2/ClimbingBoard-0.4.2.apk)** · [Release notes](https://github.com/zhangdiyu/ClimbingBoard/releases/tag/v0.4.2) · [SHA-256 checksum](https://github.com/zhangdiyu/ClimbingBoard/releases/download/v0.4.2/ClimbingBoard-0.4.2.apk.sha256)
 
-Download and open the APK on your Android phone. If you have an original 0.1.0, 0.2.0 or 0.3.0 build with the same signature, install this update over it. Uninstalling first erases your custom climbs and training log.
+Download and open the APK on your Android phone. If you have an original 0.1.0, 0.2.0, 0.3.0, 0.4.0 or 0.4.1 build with the same signature, install this update over it. Uninstalling first erases your custom climbs and training log.
 
 **[Open the illustrated guide ↗](https://zhangdiyu.github.io/ClimbingBoard/)** · [Identify a board](https://zhangdiyu.github.io/ClimbingBoard/#scan) · [Choose and light a climb](https://zhangdiyu.github.io/ClimbingBoard/#climb) · [Filter and share climbs](https://zhangdiyu.github.io/ClimbingBoard/#crew) · [Update packs](https://zhangdiyu.github.io/ClimbingBoard/#refresh) · [Build and install](#build-and-install)
 
@@ -18,7 +18,20 @@ The app and illustrated guide are in Simplified Chinese. The instructions below 
 
 **No board nearby?** Open Find a board (找板) and tap Try a simulated scan (体验模拟扫描) to try identification and lighting without sending commands to a physical board. To browse problems, go straight to Climbs (线路).
 
-## What's new in 0.4.0
+**[25-item verification report (Chinese)](VERIFICATION.md)** · [Emulator checks](https://github.com/zhangdiyu/ClimbingBoard/actions/workflows/android.yml)
+
+## Changes in 0.4.2
+
+- Six sets of Kilter hold role codes now work on Original and Homewall. With the same catalogs the app can decode **4,504 more climbs** than 0.4.1, including 4,211 on Homewall. New problems keep the original encoding for their layout.
+- The full check found 657,186 eligible climbs across the 11 built-in packs. Of these, 657,116 decode with both a start and a finish. The app skips 66 climbs with repeated placements and blocks lighting for four incomplete climbs.
+
+### Fixes in 0.4.1
+
+- Replaying a climb with a matching imported ID can now attach the diagram to its history. Resume a queued plan directly after restarting. Undoing the most recent attempt reverses its automatic plan step.
+- Opening an edited custom problem from a log entry now displays the current version with a notice. Its historical snapshot stays intact. Deleted climbs cannot be requeued from history.
+- Guests lose access to stale queue actions while disconnected and leave after 90 seconds without recovery. If simultaneous edits conflict, the affected guest sees a retry message.
+
+## Features and instructions
 
 | Goal | Where to start |
 | --- | --- |
@@ -36,7 +49,7 @@ The app and illustrated guide are in Simplified Chinese. The instructions below 
 
 1. Join the same trusted Wi-Fi network or phone hotspot. On Android, the host taps 线路 → 多人 → 创建本地房间 and keeps ClimbingBoard in the foreground.
 2. Guests scan the QR code with their camera or enter the room URL and eight-digit code in a browser. The host approves up to eight guests individually. Guests need no app.
-3. Guests can see the board, angle, and names and grades of queued and suggested climbs. They can add, remove, reorder and recommend climbs. Only the host can confirm lighting. Room traffic travels in plain text on the local network. The room closes after three hours or when the host backgrounds the app. Try a hotspot if gym Wi-Fi blocks connections between devices.
+3. Guests can see the board, angle, and names and grades of queued and suggested climbs. They can add, remove, reorder and recommend climbs. Only the host can confirm lighting. Room traffic travels in plain text on the local network. The room closes after three hours or when Android stops the host activity. Briefly switching apps may leave it open. Tap 结束房间 to end sharing immediately. Try a hotspot if gym Wi-Fi blocks connections between devices.
 
 ### Move history and export workouts
 
@@ -80,13 +93,13 @@ Try **Floats Your Boat · V3** on a Kilter Original 12×12 at 40°. The first th
 | A brand and serial number such as `Kilter Board#751737@3` | Check the holds and dimensions once. `@3` identifies the protocol version and gives no model information. |
 | A generic Aurora controller, conflicting details or multiple candidates | Automatic connection stays off. A name that conflicts with the selected layout also blocks lighting. |
 
-Identification relies on the advertised Bluetooth name and records on this phone. Version 0.4.0 recognizes sizes before or after the model name. If one device advertises conflicting identities or models during a scan, the app hides that device and suspends automatic connection for that scan. Connecting checks the controller interface. Confirm the installed hold sets on site. If the controller address changes, confirm the board again even if the brand and serial number match. The app disconnects when it goes into the background or after two minutes of Bluetooth inactivity.
+Identification relies on the advertised Bluetooth name and records on this phone. Version 0.4.2 recognizes sizes before or after the model name. If one device advertises conflicting identities or models during a scan, the app hides that device and suspends automatic connection for that scan. Connecting checks the controller interface. Confirm the installed hold sets on site. If the controller address changes, confirm the board again even if the brand and serial number match. The app disconnects when it goes into the background or after two minutes of Bluetooth inactivity.
 
 To measure the angle, place the back of the phone against a flat surface parallel to the wall. Tap Apply (采用) to change the angle filter. The app cannot move the wall.
 
 ## Offline packs and updates
 
-The 0.4.0 beta APK includes 11 public Boardsesh snapshots from December 24, 2026 (UTC), with **905,578 raw climb records**. Different sizes of the same layout share a pack. The number of available climbs depends on the board version, size, angle, hold sets and data quality. Counts can change after a rebuild or an update.
+The 0.4.2 beta APK includes 11 public Boardsesh snapshots from December 24, 2026 (UTC), with **905,578 raw climb records**. Different sizes of the same layout share a pack. The number of available climbs depends on the board version, size, angle, hold sets and data quality. Counts can change after a rebuild or an update.
 
 | Board | Packs | Raw records |
 | --- | ---: | ---: |
@@ -130,11 +143,11 @@ Install JDK 17+, Android SDK Platform 36, Build Tools 36.1.0, Node.js 20+, Pytho
 bash build.sh
 
 # Optionally install on an authorized test device using Android SDK Platform-Tools
-adb install -r out/ClimbingBoard-0.4.0.apk
+adb install -r out/ClimbingBoard-0.4.2.apk
 ```
 
-- `out/ClimbingBoard-0.4.0.apk` includes all 11 selected packs. The script checks the signature, alignment and SHA-256 of each packaged climb file.
-- Open `out/ClimbingBoard-0.4.0-Preview.html` in a browser to try 55 sample climbs at 40° and simulated Bluetooth. Use Android for physical Bluetooth, online updates, room hosting and lock screen controls.
+- `out/ClimbingBoard-0.4.2.apk` includes all 11 selected packs. The script checks the signature, alignment and SHA-256 of each packaged climb file.
+- Open `out/ClimbingBoard-0.4.2-Preview.html` in a browser to try 55 sample climbs at 40° and simulated Bluetooth. Use Android for physical Bluetooth, online updates, room hosting and lock screen controls.
 - The build creates a local test signing key in `.build/debug.jks`. An in-place upgrade requires the same signing key. A fresh key from a different machine cannot update an existing installation. Keep the private key out of version control.
 
 ## Verification
@@ -144,6 +157,8 @@ adb install -r out/ClimbingBoard-0.4.0.apk
 REFRESH_PACKS=1 bash build.sh
 # Unpack and validate the local cache
 python3 tools/catalog_bundle.py --deep
+# Check all eligible frames on every supported layout in the APK
+python3 tools/verify_pack_frames.py out/ClimbingBoard-0.4.2.apk
 # Test queries offline with sample climbs
 python3 tests/catalog_integration.py --offline
 # Download and check all 11 selected packs, then remove the temporary databases
