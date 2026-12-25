@@ -1,0 +1,40 @@
+name: Retain Android 0.4.0 emulator screenshots for the public guide
+on:
+  push:
+    branches: ['delivery/apk-v0.4.0-d9a386f']
+    paths: ['.github/workflows/guide-screens-v040.yml']
+permissions:
+  actions: read
+  contents: write
+jobs:
+  screenshots:
+    if: github.repository == 'zhangdiyu/ClimbingBoard' && github.ref == 'refs/heads/delivery/apk-v0.4.0-d9a386f'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - name: Copy only the verified, offline emulator screenshots onto the delivery branch
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          set -euo pipefail
+          api="repos/$GITHUB_REPOSITORY"
+          gh api "$api/actions/artifacts/17831792627/zip" > screens.zip
+          echo 'd0fbc36673f96af50dab0c7d6dff1ee9f33a6d6de2ca9065e2907439fa89a069  screens.zip' | sha256sum -c
+          python3 - <<'PY'
+          import subprocess,os,zipfile,json,base64,struct
+          def send(op,path,**body):
+              result=subprocess.run(['gh','api','--method',op,'repos/'+os.environ['GITHUB_REPOSITORY']+'/git/'+path,'--input','-'],input=json.dumps(body),capture_output=True,text=True,check=True)
+              return json.loads(result.stdout)
+          head=os.environ['GITHUB_SHA']
+          paths=[]
+          with zipfile.ZipFile('screens.zip') as z:
+              for name in 'home list detail editor update discovery recognition queue room filters gyms'.split():
+                  png=z.read(name+'.png')
+                  assert png[:8]==bytes.fromhex('89504e470d0a1a0a') and struct.unpack('>II',png[16:24])==(1080,2400)
+                  b=send('POST','blobs',content=base64.b64encode(png).decode(),encoding='base64')
+                  paths.append(dict(path='verified/'+name+'.png',mode='100644',type='blob',sha=b['sha']))
+          tree=send('POST','trees',tree=paths,base_tree=head)
+          commit=send('POST','commits',tree=tree['sha'],parents=[head],message='Archive original Android emulator captures for the illustrated guide')
+          send('PATCH','refs/heads/delivery/apk-v0.4.0-d9a386f',sha=commit['sha'],force=False)
+          print('Archived',len(paths),'PNG captures on delivery branch',commit['sha'])
+          PY
