@@ -1,0 +1,152 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#102c24">
+  <title>岩见 ClimbingBoard · 岩馆使用指南</title>
+  <meta name="description" content="用 7 张 Android 截图了解如何识别 Kilter、Tension 和 MoonBoard，离线选线、连接灯控、复制定线和更新线路包。">
+  <meta property="og:title" content="岩见 ClimbingBoard · 岩馆使用指南">
+  <meta property="og:description" content="一个 Android 应用，三种训练板。看图了解如何找板、选线和定线。">
+  <meta property="og:image" content="https://zhangdiyu.github.io/ClimbingBoard/images/cover.jpg">
+  <style>
+    *{box-sizing:border-box}
+    html{scroll-padding-top:1rem}
+    body{margin:0;background:#f5f6f1;color:#17352c;font:16px/1.7 system-ui,"PingFang SC","Microsoft YaHei",sans-serif}
+    header,footer{background:#102c24;color:#f4f8ee}
+    main,.bar,.hero{width:min(1100px,92%);margin:auto}
+    .bar,nav,.controls{display:flex;align-items:center;gap:1rem;justify-content:space-between}
+    .bar{padding:14px 0;font-size:.88rem}
+    .bar strong{color:#d7fa73;letter-spacing:.03em}
+    a{color:inherit;text-underline-offset:4px}
+    a:focus-visible,button:focus-visible{outline:3px solid #70ac35;outline-offset:4px}
+    h1,h2,h3,p{margin:0}
+    img{display:block;width:100%;height:auto}
+    .hero{padding-bottom:1rem}
+    .hero img{border-radius:1rem}
+    nav{justify-content:flex-start;gap:clamp(1em,4vw,3em);padding:1.1rem 0;flex-wrap:wrap;font-weight:650}
+    nav a{text-decoration:none}
+    nav a:hover{text-decoration:underline}
+    section{border-top:1px solid #cfd9d1;padding:clamp(1.25rem,3vw,2rem) 0 2.5rem}
+    h2{font-size:clamp(1.5rem,3.5vw,2.25rem);letter-spacing:-.03em;line-height:1.35}
+    p{color:#465f55;font-size:.95rem;margin-top:.55rem}
+    section>p{max-width:52em;font-size:1rem}
+    .steps{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:clamp(12px,2vw,24px);margin-top:1.5rem}
+    figure{display:flex;flex-direction:column;margin:0;background:white;border:1px solid #dce5de;border-radius:22px;padding:clamp(14px,1.7vw,22px)}
+    figure:target{outline:3px solid #7eac43}
+    figcaption{padding:3px 0 1.1rem}
+    figcaption span{display:inline-block;background:#d7fa73;border-radius:7px;font:700 .9rem/1.8 ui-monospace,monospace;padding:0 8px;margin-bottom:.7rem}
+    h3{font-size:clamp(1.08rem,1.8vw,1.3rem);line-height:1.4}
+    figure a{display:block;width:100%;max-width:320px;margin:auto auto 0;cursor:zoom-in}
+    figure img{border:1px solid #e2e9e4;border-radius:14px}
+    .last{display:grid;grid-template-columns:1fr 2fr;align-items:center;gap:4vw;margin-top:1.5rem}
+    .last a{grid-column:1;grid-row:1}
+    .last figcaption{max-width:29rem}
+    .last h3{font-size:1.5rem}
+    .last p{font-size:1rem}
+    footer .bar{flex-wrap:wrap;padding:1.5rem 0}
+    dialog{background:#102c24;color:white;border:0;border-radius:15px;padding:8px;max-width:96vw;max-height:98vh;max-height:98dvh}
+    dialog::backdrop{background:#061711ed}
+    dialog img{width:auto;max-width:90vw;max-height:78vh;max-height:78dvh;margin:auto;border-radius:10px}
+    .controls{padding:.3rem;gap:.6rem}
+    .controls a,.controls button{min-height:44px;display:grid;place-items:center;font:inherit;font-size:14px}
+    button{background:#d7fa73;color:#102c24;border:0;border-radius:2rem;padding:0 .85rem;cursor:pointer}
+    @media(max-width:760px){
+      .steps{grid-template-columns:1fr;gap:18px}
+      figure,.last{display:flex;padding:20px;gap:0}
+      .last h3{font-size:1.15rem}
+      .hero{width:100%;padding-bottom:0}
+      .hero img{border-radius:0}
+      nav{font-size:.93rem}
+      .bar{font-size:.8rem}
+    }
+  </style>
+</head>
+<body id="top">
+  <header>
+    <div class="bar"><strong>Android　／　0.3.0 测试版</strong><a href="https://github.com/zhangdiyu/ClimbingBoard#readme">GitHub 项目 ↗</a></div>
+    <h1 class="hero"><img width="2061" height="763" src="images/cover.jpg" alt="岩见 ClimbingBoard · 离线选线、蓝牙点灯、自定义线路"></h1>
+  </header>
+  <main>
+    <nav aria-label="使用指南"><a href="#scan">找板与识别</a><a href="#climb">选线与点灯</a><a href="#refresh">线路包更新</a></nav>
+    <section id="scan">
+      <h2>眼前是哪一款板？</h2>
+      <p>第一次来，看蓝牙名称和墙面特征。下次来，让手机认出这块板。下图使用模拟设备演示，点击截图可放大。</p>
+      <div class="steps">
+        <figure id="home">
+          <figcaption><span>01</span><h3>扫描附近的训练板</h3><p>靠近通电的板，点「扫描附近的板」，按提示授权。只想先看线路，也可以按岩点外观选板。</p></figcaption>
+          <a href="images/home.png"><img width="1080" height="2400" src="images/home.png" alt="找板首页，可扫描灯控或按岩点外观选择品牌"></a>
+        </figure>
+        <figure id="discovery">
+          <figcaption><span>02</span><h3>查看识别结果</h3><p>这次模拟扫描找到了三块板。Kilter 只显示品牌和编号，TB2 Mirror 还需选尺寸，MoonBoard 能识别到 Mini 2025。</p></figcaption>
+          <a href="images/discovery.png"><img width="1080" height="2400" src="images/discovery.png" alt="模拟扫描找到 Kilter、Tension 和 MoonBoard"></a>
+        </figure>
+        <figure id="recognition">
+          <figcaption><span>03</span><h3>确认款式，记住这块板</h3><p>核对尺寸、岩点组和实物角度。勾选「启动时找板」，再点「记住这块板」。下次启动只发现这一块板时，就能自动连接。</p></figcaption>
+          <a href="images/recognition.png"><img width="1080" height="2400" src="images/recognition.png" alt="核对预选的 MoonBoard Mini 2025 和自动连接选项"></a>
+        </figure>
+      </div>
+    </section>
+    <section id="climb">
+      <h2>从一条 V3 开始</h2>
+      <p>下面三张图都在飞行模式下截取。第一次打开板型时，应用会解压对应的内置线路包。看线和改线都能离线完成，点灯需要开启蓝牙。</p>
+      <div class="steps">
+        <figure id="list">
+          <figcaption><span>04</span><h3>按难度和角度选线</h3><p>在「线路」页点顶部板型，选好倾角，再按 V 级或定线员筛选。这里选的是 Kilter Original 12×12、40° 的 Floats Your Boat。</p></figcaption>
+          <a href="images/list.png"><img width="1080" height="2400" src="images/list.png" alt="按完攀人数排列的 Kilter 社区线路"></a>
+        </figure>
+        <figure id="detail">
+          <figcaption><span>05</span><h3>核对岩点，连接灯控</h3><p>绿圈是起点，蓝圈是手点，粉圈是终点，橙圈是脚点。确认设备和板面相符、墙面空闲且允许使用后，再手动点灯。</p></figcaption>
+          <a href="images/detail.png"><img width="1080" height="2400" src="images/detail.png" alt="Floats Your Boat 的 15 个岩点和连接灯控入口"></a>
+        </figure>
+        <figure id="editor">
+          <figcaption><span>06</span><h3>复制一条线，改成自己的</h3><p>点「复制定线」，选角色，再点板上的位置。用相同角色再点一次可取消。保留起点和终点，命名后保存到「我的线路」。</p></figcaption>
+          <a href="images/editor.png"><img width="1080" height="2400" src="images/editor.png" alt="复制线路后修改岩点和线路名"></a>
+        </figure>
+      </div>
+    </section>
+    <section id="refresh">
+      <h2>出发前，更新线路库</h2>
+      <p>内置 11 个 Boardsesh 公开线路包，覆盖 17 种墙面布局。全部展开需另留约 441 MB。收藏和自定线路保存在本机。</p>
+      <figure class="last" id="update">
+        <figcaption><span>07</span><h3>有网时再更新</h3><p>在「线路」页点「在线更新」，可以只更新当前包，也可以一键检查全部 11 个包。应用只下载有新版的包。更新中断时，已校验的旧版仍可使用。</p></figcaption>
+        <a href="images/update.png"><img width="1080" height="2400" src="images/update.png" alt="更新全部线路包或只更新当前线路包"></a>
+      </figure>
+    </section>
+  </main>
+  <footer><div class="bar"><span>截图来自 Android 15 模拟器。板型和角度以现场为准，蓝牙点灯尚待实体岩板验证。</span><a href="#top">回到顶部 ↑</a></div></footer>
+  <dialog aria-label="查看截图">
+    <img alt="">
+    <div class="controls"><button type="button" id="prev" aria-label="上一张">←</button><span aria-live="polite"></span><a>打开原图</a><button type="button" id="next" aria-label="下一张">→</button><button type="button" id="close">关闭</button></div>
+  </dialog>
+  <script>
+    const viewer = document.querySelector('dialog');
+    const shots = Array.from(document.querySelectorAll('figure a'));
+    let current = 0;
+    function show(index) {
+      current = (index + shots.length) % shots.length;
+      const link = shots[current];
+      const image = viewer.querySelector('img');
+      image.alt = link.querySelector('img').alt;
+      image.src = link.href;
+      viewer.querySelector('a').href = link.href;
+      viewer.querySelector('span').textContent = (current + 1) + ' / ' + shots.length;
+    }
+    if (typeof viewer.showModal === 'function') {
+      shots.forEach((link, index) => link.addEventListener('click', event => {
+        if (event.ctrlKey || event.metaKey || event.shiftKey || event.altKey) return;
+        event.preventDefault();
+        show(index);
+        viewer.showModal();
+      }));
+      document.querySelector('#prev').onclick = () => show(current - 1);
+      document.querySelector('#next').onclick = () => show(current + 1);
+      document.querySelector('#close').onclick = () => viewer.close();
+      viewer.addEventListener('keydown', event => {
+        if (event.key === 'ArrowLeft') show(current - 1);
+        if (event.key === 'ArrowRight') show(current + 1);
+      });
+    }
+  </script>
+</body>
+</html>
