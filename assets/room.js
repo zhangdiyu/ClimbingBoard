@@ -75,6 +75,7 @@ function guest() {
   const byId=id=>document.getElementById(id);
   const messages={busy:'操作太快，请稍后再试',pin:'房间码不正确',name:'昵称仅限文字、数字、空格、点、短横线和下划线',full:'房间已满，请联系房主',wait:'请等待房主同意'};
   let ticket='',guestNumber='',data=null,polling=false,submitting=false;
+  let lastSeen=0,lastConflict='',noticeUntil=0;
   const status=text=>{byId('status').textContent=text;};
   if(/^#\d{8}$/.test(location.hash)) {
     byId('code').value=location.hash.slice(1);
@@ -90,7 +91,7 @@ function guest() {
     } finally {clearTimeout(timer);}
   }
   function leave(message) {
-    ticket='';data=null;
+    ticket='';data=null;lastConflict='';noticeUntil=0;
     byId('join').hidden=false;
     byId('leave').hidden=byId('contents').hidden=true;
     byId('queue').textContent=byId('choices').textContent='';
@@ -134,20 +135,35 @@ function guest() {
       const result=await send(['poll',ticket]);
       if(ticket!==active)return;
       if(result==='ended')return leave('已离开房间，重新加入需房主同意');
-      if(messages[result])return status('访客 #'+guestNumber+' · '+messages[result]);
+      if(messages[result]){
+        if(result==='wait')lastSeen=Date.now();
+        return status('访客 #'+guestNumber+' · '+messages[result]);
+      }
       const next=JSON.parse(result);
-      status('访客 #'+guestNumber+' · 已连接，点灯由房主操作');
+      lastSeen=Date.now();
+      const conflict=next.conflicts?.[guestNumber];
+      if(conflict && conflict!==lastConflict){
+        lastConflict=conflict;
+        noticeUntil=lastSeen+6500;
+      }
+      status('访客 #'+guestNumber+' · '+(lastSeen<noticeUntil?'队列已变化，上次操作未生效，请重新选择':'已连接，点灯由房主操作'));
+      byId('contents').hidden=false;
       if(!data || next.rev!==data.rev){
         data=next;
         byId('title').textContent=data.title;
-        byId('contents').hidden=false;
         renderList('queue');renderList('choices');
       }
-    }catch(_){if(ticket===active)status('连接中断，正在重试。请检查网络并请房主保持应用在前台。');}
+    }catch(_){
+      if(ticket!==active)return;
+      byId('contents').hidden=true;
+      if(Date.now()-lastSeen>=90000)return leave('房间已关闭或连接已超时，请重新扫码');
+      status('连接中断，正在重试。请检查网络并请房主保持应用在前台。');
+    }
     finally {polling=false;}
   }
   async function submit(rev,op,i) {
-    if(!ticket || submitting)return;
+    if(!ticket || submitting || byId('contents').hidden)return;
+    noticeUntil=0;
     submitting=true;
     const active=ticket;
     try {
@@ -172,6 +188,7 @@ function guest() {
       const result=await send(['join',byId('code').value.trim(),byId('name').value.trim()]);
       if(!result.startsWith('ok|'))return status(messages[result]||'请检查房间码和昵称');
       [,ticket,guestNumber]=result.split('|');
+      lastSeen=Date.now();
       byId('join').hidden=true;
       byId('leave').hidden=false;
       status('访客 #'+guestNumber+' · 请等待房主同意');
@@ -207,9 +224,14 @@ p{font-size:14px;color:#476554}#status{margin:4px 0 18px}
 <script>(${guest.toString()})();<${'/script'}></body></html>`;
 }
 
-let pending=false, address='', code='', members=[], share=null, revision=0, preview=null;
+let pending=false, address='', code='', members=[], share=null, revision=0, preview=null, conflicts={};
 const send=command=>window.Board.room(command);
 const active=()=>!!address;
+function publish(){
+  // Send only numeric guest/revision pairs for rejected edits. Never include
+  // member names, tickets or route IDs in conflict notifications.
+  send('state:'+JSON.stringify({...share,rev:revision,conflicts},(key,value)=>key==='id'?undefined:value));
+}
 function sync() {
   if (!active()) return;
   const source=window.Routes.roomState()||{};
@@ -223,7 +245,8 @@ function sync() {
   share=next;
   preview=null;
   // IDs, board configurations, holds, logs and all other fields stay on the host.
-  send('state:'+JSON.stringify({...share,rev:++revision},(key,value)=>key==='id'?undefined:value));
+  revision++;
+  publish();
   redraw();
 }
 const control=(action,title,type='minor')=>`<button class="${type}" type="button" data-room="${action}">${title}</button>`;
@@ -259,7 +282,7 @@ function open() {
 window.roomEvent=function(message) {
   const [type,...fields]=String(message).split('|');
   if (type==='closed') {
-    pending=false;address=code='';members=[];preview=share=null;
+    pending=false;address=code='';members=[];preview=share=null;conflicts={};
     redraw();
     toast(fields[0]||'本地房间已关闭');
   } else if (type==='started') {
@@ -273,6 +296,7 @@ window.roomEvent=function(message) {
       const [id,state,name]=text.split(':');
       return {id,ok:state==='ok',name};
     }).filter(g=>/^\d+$/.test(g.id));
+    for(const id of Object.keys(conflicts))if(!members.some(g=>g.id===id))delete conflicts[id];
     const newGuest=members.find(g=>!previous.some(old=>old.id===g.id));
     if(newGuest)toast(newGuest.name+' 申请加入，请在本地组队中确认');
     if(preview && !members.some(g=>g.id===preview.id && g.ok))preview=null;
@@ -282,7 +306,11 @@ window.roomEvent=function(message) {
     const guest=members.find(g=>g.id===id && g.ok);
     if(!guest || !/^(add|remove|up|down|view)$/.test(op) || !/^\d+$/.test(index))return;
     sync();
-    if(String(revision)!==rev)return;
+    if(String(revision)!==rev){
+      conflicts[id]=rev;
+      publish();
+      return;
+    }
     const item=(op==='add'?share.choices:share.queue)[Number(index)];
     if(!item)return;
     if(op==='view') {

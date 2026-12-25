@@ -53,7 +53,7 @@ console.log('LAN QR, guest page, revision and host approval checks OK');
 assert.equal(require('node:crypto').createHash('sha256').update(matrix.map(row=>row.join('')).join('\n')).digest('hex'),
   'e6ec4d865106bcf8097c360db9b0fc662b0ba920e47f2c2ef41e41b7a7f86bf3');
 
-function browser(script,pin,post){
+function browser(script,pin,post,clock=Date){
   let refresh;
   const requests=[],nodes={};
   function node(){
@@ -66,7 +66,7 @@ function browser(script,pin,post){
   vm.runInNewContext(script,{
     document:{getElementById:element,createElement:node},
     location:{hash:'#'+pin,pathname:'/'}, history:{replaceState(){}},
-    setInterval:fn=>{refresh=fn;},setTimeout:()=>1,clearTimeout(){},AbortController,
+    setInterval:fn=>{refresh=fn;},setTimeout:()=>1,clearTimeout(){},AbortController,Date:clock,
     fetch:async(url,options)=>{
       assert.equal(url,'/');assert.equal(options.method,'POST');
       assert.equal(options.headers['X-Board-Room'],'1');
@@ -101,6 +101,29 @@ async function exerciseGuest(){
   assert.equal(element('queue').childElementCount,0);
   assert.equal(element('join').hidden,false);
   console.log('LAN guest join, queue controls and leave OK');
+}
+
+async function disconnectTest(){
+  let time=100000,offline=false;
+  const {element,refresh}=browser(client,'12345678',body=>{
+    if(offline)throw Error('Host stopped');
+    return body.startsWith('join|')?'ok|ticket|2':JSON.stringify(state);
+  },{now:()=>time});
+  element('name').value='Guest';
+  await element('join').onsubmit({preventDefault(){}});
+  await new Promise(resolve=>setImmediate(resolve));
+  assert(!element('contents').hidden);
+  offline=true;time+=5000;await refresh();
+  assert(element('contents').hidden);
+  offline=false;time+=5000;await refresh();
+  assert(!element('contents').hidden);
+  offline=true;time+=89999;await refresh();
+  assert(element('contents').hidden && element('join').hidden);
+  time++;await refresh();
+  assert(!element('join').hidden);
+  assert.equal(element('queue').childElementCount,0);
+  assert.match(element('status').textContent,/超时/);
+  console.log('LAN interrupted connection, recovery and 90s timeout OK');
 }
 
 // Exercise the actual Java HTTP handler, host Room + Routes modules and nine
@@ -239,6 +262,7 @@ async function sessionTest({events,exchange,idle,onEvent}){
   const winner=hostQueue()[0];
   assert(choices.slice(0,2).includes(winner));
   await syncAll();
+  assert.equal([a,b].filter(guest=>guest.status().includes('请重新选择')).length,1);
   await c.add(2);await idle();
   assert.deepStrictEqual(hostQueue(),[winner,choices[2]]);
   await syncAll();
@@ -247,6 +271,8 @@ async function sessionTest({events,exchange,idle,onEvent}){
   await e.edit(0,3);await idle(); // stale "remove" must not remove new first route
   assert.deepStrictEqual(hostQueue(),[choices[2],winner]);
   await syncAll();
+  assert.match(e.status(),/未生效，请重新选择/);
+  assert(!d.status().includes('请重新选择'));
   await f.edit(1,3);await idle();
   assert.deepStrictEqual(hostQueue(),[choices[2]]);
   assert.equal(JSON.parse(app.storage.get('cb.desk.v1.ko.40')).queue[0].name,choices[2]);
@@ -293,4 +319,4 @@ async function integration(){
     }
   }finally{fs.rmSync(dir,{recursive:true,force:true});}
 }
-exerciseGuest().then(integration).catch(error=>{console.error(error);process.exitCode=1;});
+exerciseGuest().then(disconnectTest).then(integration).catch(error=>{console.error(error);process.exitCode=1;});

@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Exercise the local WebView on the workflow's newly created, disposable AVD only."""
 import argparse
+import hashlib
 from contextlib import contextmanager
 import json
 import os
@@ -49,7 +50,7 @@ def check_apk():
     print("PASS  APK contains all 11 catalogs")
 
 
-def prepare():
+def prepare(upgrade):
     ensure(os.getenv("GITHUB_ACTIONS") == "true" and os.getenv("CI_HOSTED") == "github-hosted",
            "This smoke test only runs on a GitHub-hosted Actions runner.")
     name = "climbing_smoke_" + os.environ["GITHUB_RUN_ID"] + "_" + os.environ["GITHUB_RUN_ATTEMPT"]
@@ -66,7 +67,14 @@ def prepare():
     shell("settings", "put", "secure", "accessibility_enabled", "1")
     for key in ("window_animation_scale", "transition_animation_scale", "animator_duration_scale"):
         shell("settings", "put", "global", key, "0")
-    print(adb("install", "-R", str(APK), timeout=180))
+    if upgrade:
+        base = Path("out/ClimbingBoard-0.4.0.apk")
+        ensure(hashlib.sha256(base.read_bytes()).hexdigest() ==
+               "09cfaeac1b18d4c31cae8795b2bd5a1ebf009bc4793bfd5935a4273eceb5ab17",
+               "Unexpected upgrade source")
+        print(adb("install", "-R", str(base), timeout=180))
+    else:
+        print(adb("install", "-R", str(APK), timeout=180))
 
 
 def wait_network(online):
@@ -196,7 +204,7 @@ def exercise_filter(pid):
     print("PASS  Touch rectangle, query real SQLite pack and reset")
 
 
-def exercise_training(pid):
+def exercise_training(pid, upgrade):
     # The disposable device holds one public climb in its queue. Persist a
     # real plan, kill the process and resume directly from the Training tab.
     wait(pid, "训练", tap=True, bottom=True)
@@ -207,6 +215,10 @@ def exercise_training(pid):
     wait(pid, "查看本次线路")
     capture(pid, "plan")
     shell("am", "force-stop", PACKAGE)
+    if upgrade:
+        print(adb("install", "-r", str(APK), timeout=180))
+        ensure("versionName=0.4.1" in shell("dumpsys", "package", PACKAGE), "Failed to upgrade")
+        print("PASS  Installed the original signed upgrade over 0.4.0 without deleting its data")
     pid = start()
     wait(pid, "扫描附近的板", timeout=60)
     wait(pid, "训练", tap=True, bottom=True)
@@ -257,9 +269,10 @@ def exercise_host(pid):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--update", "--download", action="store_true", help="Also check all 11 packages online")
+    parser.add_argument("--upgrade", action="store_true", help="Exercise a signed update from 0.4.0")
     args = parser.parse_args()
     check_apk()
-    prepare()
+    prepare(args.upgrade)
     with offline():
         pid = start()
         wait(pid, "扫描附近的板", timeout=60)
@@ -322,7 +335,7 @@ def main():
         print("PASS  All online updates checked and the catalog is still usable")
     wait_network(True)
     exercise_host(pid)
-    pid = exercise_training(pid)
+    pid = exercise_training(pid, args.upgrade)
     wait(pid, "岩馆", tap=True, bottom=True)
     wait(pid, "全球目录", tap=True)
     wait(pid, "搜索全球岩馆", "搜馆名、城市", "全部")
