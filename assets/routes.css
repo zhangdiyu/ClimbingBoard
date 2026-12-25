@@ -269,3 +269,4 @@ h2.break {font-size: clamp(20px, 5.4vw, 24px); line-height: 1.3}
   #catalogSync [data-act="r-removeDb"] {width: 32px}
   .routeFilters select {font-size: 13px}
 }
+.route-total {display:block; margin: 11px 2px -5px; font-size: 12px}

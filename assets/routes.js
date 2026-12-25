@@ -130,7 +130,9 @@ function listHtml(){
   const warn=err?`<div class="hint gap">${esc(err)}${offline&&flight!=='sync'?btn('retry','重新查询','text'):''}</div>`:'';
   if(flight==='list'&&rows.length===0&&section==='public')return '<div class="empty">正在本机筛选线路…</div>';
   const empty=section==='public'?(!offline&&p.angle!==40?'此角度需要先下载线路包':'这个条件下没有匹配的线路'):section==='mine'?'还没有自己的线路':'还没有收藏线路';
-  return warn+`<div class="stack gap">${rows.map((r,i)=>{
+  const shown=rows.length&&section==='public'&&offline&&flight!=='list'&&!err?
+    '<small class="route-total">已显示 '+rows.length+' 条'+(more?' · 滑到底部可加载更多':'')+'</small>':'';
+  return warn+shown+`<div class="stack gap">${rows.map((r,i)=>{
     const marks=w.parse(r.frames);
     return btn('view',`${diagram(marks,false,true)}<span class="grow"><strong>${esc(r.name)}</strong><small>${esc(r.setter||'未署名')} · ${marks?.length||0} 点</small><small>${r.custom?'自定义 · '+p.angle+'°':'★ '+(Number(r.rating)>0?Number(r.rating).toFixed(1):'—')+'　'+Number(r.ascents||0).toLocaleString()+' 人完攀'}</small></span><span class="vgrade">${esc(fmtGrade(r,p.brand))}</span>`,'route-card',i);
   }).join('')||`<div class="card empty">${ico('search',25)}<h3>${empty}</h3>${q||grade?btn('reset','清除筛选','text'):''}</div>`}

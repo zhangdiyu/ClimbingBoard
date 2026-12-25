@@ -103,9 +103,11 @@ def wait(pid, *labels, tap=False, bottom=False, timeout=35, download=False):
                     shell("input", "tap", str((x1+x2)//2), str((y1+y2)//2))
                     time.sleep(0.5)
                 return label
-        if download and any("下载超时" in t or "请检查网络" in t for t, _ in nodes):
-            print("::warning::The package download reported a network error. Offline UI passed.")
-            return None
+        if download:
+            failures = [t for t, _ in nodes if any(word in t for word in (
+                "下载超时", "请检查网络", "不可用", "失败", "暂不支持", "不完整", "请重新下载", "剩余空间不足"))]
+            if failures:
+                raise RuntimeError("Catalog download or query failed: " + failures[0][:240])
         time.sleep(1)
     visible = " | ".join(dict.fromkeys(t for t, _ in nodes))[:550]
     raise RuntimeError(f"Missing {labels} in ClimbingBoard. Visible app labels: {visible!r}")
@@ -134,12 +136,11 @@ def main():
     wait(pid, "Floats Your Boat")
     if args.download:
         wait(pid, "下载线路包", tap=True)
-        state = wait(pid, "已离线", "取消下载", "更新线路包", timeout=45, download=True)
-        if state:
-            state = wait(pid, "已离线", timeout=210, download=True)
-        if state:
-            wait(pid, "更新线路包")
-            print("PASS  Kilter catalog available offline")
+        wait(pid, "已离线", "取消下载", "更新线路包", timeout=45, download=True)
+        wait(pid, "已离线", timeout=210, download=True)
+        wait(pid, "更新线路包")
+        wait(pid, "已显示 30 条", timeout=75, download=True)
+        print("PASS  Kilter package stored and queried in Android SQLite")
     ensure(shell("pidof", PACKAGE) == pid, "App process exited or restarted")
     print("PASS  Home, route details, return navigation and custom editor")
 

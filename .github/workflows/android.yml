@@ -67,7 +67,14 @@ jobs:
           fi
           emulator -list-avds | grep -Fx "$avd"
           adb start-server
-          emulator -avd "$avd" -port 5554 -no-window -no-boot-anim -no-snapshot -no-audio \
+          # Linux runners often put a local systemd stub in /etc/resolv.conf.
+          # Supply the backing resolver to the guest if available.
+          dns_args=()
+          if [[ -r /run/systemd/resolve/resolv.conf ]]; then
+            resolver=$(awk '$1 == "nameserver" && $2 ~ /^[0-9.]+$/ && $2 !~ /^127\./ {print $2; exit}' /run/systemd/resolve/resolv.conf)
+            if [[ -n "$resolver" ]]; then dns_args=(-dns-server "$resolver"); fi
+          fi
+          emulator -avd "$avd" "${dns_args[@]}" -port 5554 -no-window -no-boot-anim -no-snapshot -no-audio \
             -accel on -gpu swiftshader -cores 2 -memory 3072 -camera-back none -camera-front none \
             > "$RUNNER_TEMP/avd.log" 2>&1 &
           emu_pid=$!

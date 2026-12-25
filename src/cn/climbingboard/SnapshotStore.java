@@ -178,7 +178,14 @@ final class SnapshotStore {
               catch (SocketTimeoutException e) { fail("下载超时，请检查网络后重试"); }
               catch (SQLiteException e) { fail("无法读取线路库，请重新下载或检查版本"); }
               catch (JSONException | IllegalArgumentException e) { fail("请核对布局和筛选条件，或检查线路包版本"); }
-              catch (IOException e) { fail("无法读取线路包，请检查网络与剩余空间后重试"); }
+              catch (java.net.UnknownHostException e) { fail("无法解析线路库域名，请检查网络和 DNS"); }
+              catch (javax.net.ssl.SSLException e) { fail("无法验证线路库 HTTPS 连接，请检查网络和系统时间"); }
+              catch (java.net.ConnectException e) { fail("未能连接线路库服务器，请检查网络后重试"); }
+              catch (java.util.zip.ZipException e) { fail("线路包解压失败，请重新下载"); }
+              catch (IOException e) {
+                  String phase=http==null && last<1?"读取目录":last>=97?"保存线路包":"下载线路包";
+                  fail(phase+"失败，请检查网络和可用空间（"+e.getClass().getSimpleName()+"）");
+              }
               catch (RuntimeException e) { fail("未能完成操作，请稍后重试"); }
         }
 
@@ -218,7 +225,7 @@ final class SnapshotStore {
             h.setConnectTimeout(15000);
             h.setReadTimeout(30000);
             // Explicit encoding lets us count compressed bytes before decoding.
-            h.setRequestProperty("Accept-Encoding","identity");
+            h.setRequestProperty("Accept-Encoding","gzip");
             h.setRequestProperty("User-Agent","ClimbingBoard-Android/0.2");
             try {
                 check();
