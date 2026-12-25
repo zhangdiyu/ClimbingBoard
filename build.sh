@@ -9,6 +9,12 @@ JAR="$ANDROID_HOME/platforms/android-36/android.jar"
 B="$PWD/.build"
 OUT="${1:-$PWD/out}"
 mkdir -p "$B" "$OUT"
+# New installs must be fully usable offline. Never silently ship sample-only builds.
+if [[ ! -s "$B/catalog/manifest.json" || "${REFRESH_PACKS:-0}" == 1 ]]; then
+  python3 -B tools/catalog_bundle.py --fetch
+else
+  python3 -B tools/catalog_bundle.py
+fi
 T=$(mktemp -d "$B/build.XXXXXX")
 trap 'rm -rf "$T"' EXIT
 mkdir -p "$T"/{classes,assets,dex,tests}
@@ -23,11 +29,12 @@ for name in ('catalog','holds','examples','app','log','routes'):
     s=s.replace('<script src="'+name+'.js"></script>','<script>\n'+(a/(name+'.js')).read_text()+'\n</script>')
 Path(sys.argv[1]).write_text(s)
 PY
-cp "$T/assets/index.html" "$OUT/ClimbingBoard-0.2.0-Preview.html"
+cp "$T/assets/index.html" "$OUT/ClimbingBoard-0.3.0-Preview.html"
 if command -v node >/dev/null; then
   for f in assets/*.js; do node --check "$f"; done
   node tests/HoldsTest.js
   node tests/RouteTest.js
+  node tests/IdentifyTest.js
   node tests/LogbookTest.js
   if test -f tests/ui.js; then node tests/ui.js; fi
 fi
@@ -39,6 +46,11 @@ java -cp "$T/classes:$T/tests" cn.climbingboard.LightTest
 cp licenses/*.txt "$T/assets/"
 aapt2 compile --dir res -o "$T/res.zip"
 aapt2 link -o "$T/base.apk" -I "$JAR" --manifest AndroidManifest.xml -A "$T/assets" "$T/res.zip"
+# Add the already gzipped streams after aapt2 so their paths stay literal
+# and Android can stream them straight from the APK without recompression.
+mkdir -p "$T/offline/assets"
+cp -R "$B/catalog" "$T/offline/assets/catalog"
+(cd "$T/offline"; zip -q -0 "$T/base.apk" assets/catalog/manifest.json assets/catalog/*.sqlite.gz)
 d8 --min-api 26 --lib "$JAR" --output "$T/dex" "$T"/classes/cn/climbingboard/*.class
 (cd "$T/dex"; zip -q -0 "$T/base.apk" classes.dex)
 zipalign -f -p 4 "$T/base.apk" "$T/unsigned.apk"
@@ -46,8 +58,24 @@ zipalign -f -p 4 "$T/base.apk" "$T/unsigned.apk"
 if [[ ! -e "$B/debug.jks" ]]; then
   keytool -genkeypair -noprompt -keystore "$B/debug.jks" -alias debug -keyalg RSA -keysize 3072 -validity 3650 -storepass android -keypass android -dname 'CN=ClimbingBoard Local Test'
 fi
-APK="$OUT/ClimbingBoard-0.2.0.apk"
+APK="$OUT/ClimbingBoard-0.3.0.apk"
 apksigner sign --ks "$B/debug.jks" --ks-pass pass:android --key-pass pass:android --v4-signing-enabled false --out "$APK" "$T/unsigned.apk"
 apksigner verify --verbose --print-certs "$APK"
 zipalign -c 4 "$APK"
+python3 - "$APK" <<'PYVERIFY'
+import hashlib, json, sys, zipfile
+with zipfile.ZipFile(sys.argv[1]) as apk:
+    packs=json.loads(apk.read('assets/catalog/manifest.json'))['entries']
+    if len(packs)!=11:
+        raise SystemExit('Wrong pack count')
+    for item in packs:
+        info=apk.getinfo('assets/catalog/'+item['asset'])
+        sha=hashlib.sha256()
+        with apk.open(info) as f:
+            for chunk in iter(lambda:f.read(1024**2),b''):
+                sha.update(chunk)
+        if info.compress_type != zipfile.ZIP_STORED or sha.hexdigest()!=item['sha256']:
+            raise SystemExit('Catalog changed during packaging')
+    print('Verified all 11 embedded catalog streams in the signed APK.')
+PYVERIFY
 aapt2 dump badging "$APK" | sed -n '1,25p'

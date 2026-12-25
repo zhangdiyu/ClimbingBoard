@@ -1,17 +1,21 @@
 #!/usr/bin/env python3
 """Exercise the local WebView on the workflow's newly created, disposable AVD only."""
 import argparse
+from contextlib import contextmanager
+import json
 import os
 from pathlib import Path
 import re
 import subprocess
 import time
 import xml.etree.ElementTree as ET
+from zipfile import ZipFile
 
 
 PACKAGE = "cn.climbingboard"
 SERIAL = "emulator-5554"
-APK = Path("out/ClimbingBoard-0.2.0.apk")
+APK = Path("out/ClimbingBoard-0.3.0.apk")
+SCREENS = Path("out/screens")
 DUMP = "/data/local/tmp/climbingboard-smoke.xml"
 
 
@@ -30,7 +34,22 @@ def shell(*args):
     return adb("shell", *args)
 
 
-def start():
+def check_apk():
+    expected = {(board, layout) for board, layouts in (
+        ("kilter", [1, 8]), ("tension", [9, 10, 11]), ("moonboard", range(2, 8))
+    ) for layout in layouts}
+    with ZipFile(APK) as apk:
+        entries = json.loads(apk.read("assets/catalog/manifest.json"))["entries"]
+        ensure(len(entries) == len(expected) and
+               {(e["boardType"], e["layoutId"]) for e in entries} == expected,
+               "Incorrect set of embedded catalog layouts")
+        for entry in entries:
+            info = apk.getinfo("assets/catalog/" + entry["asset"])
+            ensure(info.file_size == entry["assetBytes"] > 0, "Missing or truncated " + entry["asset"])
+    print("PASS  APK contains all 11 catalogs")
+
+
+def prepare():
     ensure(os.getenv("GITHUB_ACTIONS") == "true" and os.getenv("CI_HOSTED") == "github-hosted",
            "This smoke test only runs on a GitHub-hosted Actions runner.")
     name = "climbing_smoke_" + os.environ["GITHUB_RUN_ID"] + "_" + os.environ["GITHUB_RUN_ATTEMPT"]
@@ -43,11 +62,41 @@ def start():
         time.sleep(2)
     shell("wm", "dismiss-keyguard")
     # Give the WebView a tall viewport and let UI Automator obtain the accessibility tree.
-    shell("wm", "density", "360")
+    shell("wm", "density", "432")
     shell("settings", "put", "secure", "accessibility_enabled", "1")
     for key in ("window_animation_scale", "transition_animation_scale", "animator_duration_scale"):
         shell("settings", "put", "global", key, "0")
-    print(adb("install", "-R", str(APK), timeout=90))
+    print(adb("install", "-R", str(APK), timeout=180))
+
+
+def wait_network(online):
+    deadline = time.monotonic() + 45
+    while time.monotonic() < deadline:
+        state = shell("dumpsys", "connectivity")
+        hit = re.search(r"Active default network:[ \t]*(\S+)", state, re.I)
+        if hit and (hit[1].isdigit() if online else hit[1].lower() in ("none", "null", "-1")):
+            print("PASS  Android default network", hit[1])
+            return
+        time.sleep(1)
+    raise RuntimeError(f"Android default route {hit[1] if hit else 'unknown'}, expected online={online}")
+
+
+@contextmanager
+def offline():
+    # The AVD is newly provisioned for this job and positively identified in prepare().
+    try:
+        shell("cmd", "connectivity", "airplane-mode", "enable")
+        shell("svc", "wifi", "disable")
+        shell("svc", "data", "disable")
+        wait_network(False)
+        yield
+    finally:
+        shell("cmd", "connectivity", "airplane-mode", "disable")
+        shell("svc", "data", "enable")
+        shell("svc", "wifi", "enable")
+
+
+def start():
     status = shell("am", "start", "-W", "-a", "android.intent.action.MAIN",
                    "-c", "android.intent.category.LAUNCHER", "-n", PACKAGE + "/.MainActivity")
     ensure("Status: ok" in status, status)
@@ -55,6 +104,19 @@ def start():
     ensure(pid, "App process missing after launch")
     print("PASS  MainActivity launched")
     return pid
+
+
+def capture(pid, screen):
+    ensure(shell("pidof", PACKAGE) == pid, "Application restarted before screenshot")
+    # Only capture the fresh AVD with this package focused, never a system dialog.
+    focused = [line for line in shell("dumpsys", "window").splitlines()
+               if "mCurrentFocus=" in line]
+    ensure(any(PACKAGE in line for line in focused), "Unexpected foreground window")
+    raw = subprocess.check_output(["adb", "-s", SERIAL, "exec-out", "screencap", "-p"], timeout=35)
+    ensure(raw.startswith(b"\x89PNG\r\n\x1a\n") and raw[-8:-4] == b"IEND", "Incomplete PNG")
+    SCREENS.mkdir(parents=True, exist_ok=True)
+    (SCREENS / (screen + ".png")).write_bytes(raw)
+    print("PASS  Captured", screen)
 
 
 def snapshot():
@@ -84,7 +146,7 @@ def find(nodes, label, bottom=False):
     return min(matches, key=lambda m: (m[0] != label, len(m[0]), -m[1][1] if bottom else m[1][1]))
 
 
-def wait(pid, *labels, tap=False, bottom=False, timeout=35, download=False):
+def wait(pid, *labels, tap=False, bottom=False, timeout=35, catalog=False):
     deadline = time.monotonic() + timeout
     nodes = []
     while time.monotonic() < deadline:
@@ -103,9 +165,10 @@ def wait(pid, *labels, tap=False, bottom=False, timeout=35, download=False):
                     shell("input", "tap", str((x1+x2)//2), str((y1+y2)//2))
                     time.sleep(0.5)
                 return label
-        if download:
+        if catalog:
             failures = [t for t, _ in nodes if any(word in t for word in (
-                "下载超时", "请检查网络", "不可用", "失败", "暂不支持", "不完整", "请重新下载", "剩余空间不足"))]
+                "下载超时", "请检查网络", "不可用", "更新失败", "校验失败", "暂不支持",
+                "无法打开线路包", "不完整", "请重新下载", "剩余空间不足"))]
             if failures:
                 raise RuntimeError("Catalog download or query failed: " + failures[0][:240])
         time.sleep(1)
@@ -120,29 +183,59 @@ def back():
 
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--download", action="store_true", help="Also download the public Kilter catalog")
+    parser.add_argument("--update", "--download", action="store_true", help="Also check all 11 packages online")
     args = parser.parse_args()
-    pid = start()
-    wait(pid, "扫描附近的板", timeout=60)
-    wait(pid, "线路", tap=True, bottom=True)
-    wait(pid, "Floats Your Boat", tap=True)
-    wait(pid, "连接灯控", "点灯")
-    back()
-    wait(pid, "Floats Your Boat")
-    wait(pid, "自定义", tap=True)
-    wait(pid, "起点")
-    wait(pid, "保存线路")
-    back()
-    wait(pid, "Floats Your Boat")
-    if args.download:
-        wait(pid, "下载线路包", tap=True)
-        wait(pid, "已离线", "取消下载", "更新线路包", timeout=45, download=True)
-        wait(pid, "已离线", timeout=210, download=True)
-        wait(pid, "更新线路包")
-        wait(pid, "已显示 30 条", timeout=75, download=True)
-        print("PASS  Kilter package stored and queried in Android SQLite")
+    check_apk()
+    prepare()
+    with offline():
+        pid = start()
+        wait(pid, "扫描附近的板", timeout=60)
+        capture(pid, "home")
+        wait(pid, "线路", tap=True, bottom=True)
+        wait(pid, "已离线", timeout=210, catalog=True)
+        # The sample data alone cannot fill an entire page.
+        wait(pid, "已显示 30 条", timeout=75, catalog=True)
+        wait_network(False)
+        capture(pid, "list")
+        wait(pid, "Floats Your Boat", "人完攀", tap=True)
+        wait(pid, "连接灯控", "点灯")
+        capture(pid, "detail")
+        wait(pid, "复制定线", tap=True)
+        wait(pid, "起点")
+        capture(pid, "editor")
+        back()
+        wait(pid, "复制定线")
+        back()
+        wait(pid, "自定义", tap=True)
+        wait(pid, "起点")
+        # The save button can fall below the fold on a narrow phone.
+        shell("input", "swipe", "20", "1810", "20", "1200", "350")
+        wait(pid, "保存线路")
+        back()
+        wait(pid, "已显示 30 条")
+        print("PASS  Fresh offline launch, SQLite query, details, copy and editor")
+    if args.update:
+        wait_network(True)
+        wait(pid, "在线更新", tap=True)
+        wait(pid, "一键更新全部")
+        capture(pid, "update")
+        wait(pid, "一键更新全部", tap=True)
+        wait(pid, "全部检查完成", timeout=300, catalog=True)
+        wait(pid, "已显示 30 条", timeout=75, catalog=True)
+        print("PASS  All online updates checked and the catalog is still usable")
+    # Use the app's built-in demonstration only. Never pair to a live device.
+    wait(pid, "找板", tap=True, bottom=True)
+    wait(pid, "扫描附近的板")
+    if not find(snapshot(), "体验模拟扫描"):
+        shell("input", "swipe", "40", "1660", "40", "900", "350")
+    wait(pid, "体验模拟扫描", tap=True)
+    wait(pid, "发现 3 块板")
+    capture(pid, "discovery")
+    wait(pid, "Mini 2025", tap=True)
+    wait(pid, "蓝牙名称匹配")
+    capture(pid, "recognition")
+    print("PASS  Demo identifies a specific MoonBoard model without sending")
     ensure(shell("pidof", PACKAGE) == pid, "App process exited or restarted")
-    print("PASS  Home, route details, return navigation and custom editor")
 
 
 if __name__ == "__main__":

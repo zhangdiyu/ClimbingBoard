@@ -7,6 +7,7 @@ const brands=['kilter','tension','moon'];
 const layoutBy=id=>layouts.find(x=>x.id===id);
 const esc=v=>String(v==null?'':v).replace(/[<>&"']/g,x=>({'<':'&lt;','>':'&gt;','&':'&amp;','"':'&quot;',"'":'&#39;'}[x]));
 const paths={
+  refresh:'M20 10a8 8 0 0 0-13-4L4 9M4 4v5h5 M4 14a8 8 0 0 0 13 4l3-3m0 5v-5h-5',
   help:'M22 12a10 10 0 1 1-20 0 10 10 0 1 1 20 0M9 9a3 3 0 1 1 4.5 2.6Q12 12.5 12 14M12 17v.2',
   scan:'M8 3H5Q3 3 3 5V8 M16 3h3q2 0 2 2v3M3 16v3q0 2 2 2h3m8 0h3q2 0 2-2v-3 M2 12h20',
   bluetooth:'M6 6l12 11-6 5V2l6 5L6 18',
@@ -91,7 +92,57 @@ function profileRow(p,i,a='saved'){
   const l=layoutBy(p.layout);
   return listRow(a,i,icons[p.brand],p.name||names[p.brand],l.title+' · '+p.angle+'°'+(p.demo?' · 模拟':p.device?(p.auto?' · 可自动连':' · 已关联'):''));
 }
-function findSaved(d){return saved.find(p=>p.device===d.id&&p.brand===d.brand&&Boolean(p.demo)===demo&&(!p.serial||p.serial===d.serial));}
+// A model advertised by the controller narrows the possibilities but does not
+// prove the hold sets on the actual wall. Never use a protocol number as a model.
+function boardHints(d){
+  return d&&Array.isArray(d.layouts)?[...new Set(d.layouts.filter(k=>layoutBy(k)?.brand===d.brand))]:[];
+}
+function acceptsLayout(d,id){
+  const ids=boardHints(d);
+  return !ids.length||ids.includes(id);
+}
+function sameController(d){
+  return saved.find(p=>p.device===d.id&&p.brand===d.brand&&Boolean(p.demo)===demo&&(!p.serial||p.serial===d.serial));
+}
+function findSaved(d){
+  const p=sameController(d);
+  return p&&acceptsLayout(d,p.layout)?p:null;
+}
+function modelHint(d){
+  if(!d||d.brand==='aurora')return null;
+  const ids=boardHints(d),savedWall=findSaved(d);
+  if(savedWall)return {layout:savedWall.layout,known:true,source:'上次确认的墙面',note:'请核对今天的实际角度。'};
+  if(sameController(d))return {conflict:true,source:'与已保存的墙面不一致',note:'自动连接已暂停，请核对控制盒和墙面后重新保存。'};
+  if(ids.length===1)return {layout:ids[0],source:'蓝牙名称匹配',note:'请对照实物确认尺寸和岩点组。'};
+  // A serial can be reused. A different Bluetooth address is never eligible
+  // for auto-connect and does not inherit a previous angle or auto setting.
+  if(d.serial){
+    const candidate=saved.filter(p=>p.device&&p.brand===d.brand&&!!p.demo===demo&&p.serial===d.serial&&acceptsLayout(d,p.layout));
+    if(candidate.length===1)return {layout:candidate[0].layout,source:'同品牌、同编号的历史记录',note:'设备标识已改变，仅供参考。请核对后重新记住这块板。'};
+  }
+  if(ids.length){
+    const group=ids.every(k=>k.startsWith('mm'))?'MoonBoard Mini':ids.every(k=>k.startsWith('tm'))?'TB2 Mirror':
+      ids.every(k=>k.startsWith('ts'))?'TB2 Spray':d.brand==='tension'&&ids.every(k=>k!=='t1')?'Tension TB2':
+      d.brand==='kilter'&&ids.every(k=>k!=='kh')?'Kilter Original':'蓝牙名称';
+    return {source:group+' · '+ids.length+' 种匹配布局',note:'只显示匹配的款式，请核对现场岩点。'};
+  }
+  return {source:'灯控未标明款式',note:'按实物选择一次，记住后下次自动识别。'};
+}
+const clues={
+ ko:'宽约 3.66 m · 正方形主板',k16:'宽约 4.88 m · 加宽',k8:'宽约 2.44 m · 窄版',
+ k14:'宽约 3.66 m · 加高',kh:'宽约 3.05 m · Full Ride',
+ t1:'全木点 · 左右对称',tm:'对称 · 宽约 3.66 m',tm8:'对称 · 宽约 2.44 m',
+ tm16:'对称 · 宽约 4.88 m',ts:'不对称 · 宽约 3.66 m',ts16:'不对称 · 宽约 4.88 m',
+ m16:'黄黑白 · 无木点',m17:'红点和木点',m19:'三组木点 · 无红点',m24:'蓝色和原木色',
+ mm20:'矮板 · 没有蓝点',mm25:'矮板 · 有天蓝点'
+};
+function identifyBox(hint,options){
+  if(!hint)return '';
+  const title=hint.layout?hint.source+' · '+layoutBy(hint.layout).title:hint.source;
+  const choices=options.map(l=>button('quickLayout','<b>'+esc(l.title)+'</b><small>'+clues[l.id]+'</small>','model-option',l.id)).join('');
+  return `<div class="${hint.conflict?'hint':'note'}"><strong>${esc(title)}</strong><br>${esc(hint.note)}</div>
+    ${!hint.layout?'<details class="model-guide" '+(options.length<=3?'open':'')+'><summary>看岩点和宽度选款式</summary><div>'+choices+'</div></details>':''}`;
+}
 function results(){
   let all=Object.values(devices).sort((a,b)=>Number(!!findSaved(b))-Number(!!findSaved(a))||b.rssi-a.rssi);
   if(!all.length){
@@ -102,7 +153,9 @@ function results(){
   return `<div class="bar"><h2>${demo?'模拟设备':'附近的板'}</h2><small>${all.length>1?'请核对编号，信号仅供参考':'点击查看'}</small></div><div class="list">${all.map(d=>{
     const p=findSaved(d);
     let label=p?.name||names[d.brand];
-    const text=[p?.name?names[d.brand]:null,d.serial?'#'+d.serial:'本机标识 '+d.id.slice(-4),d.rssi+' dBm'].filter(Boolean).join(' · ');
+    const hint=modelHint(d);
+    const model=hint?.layout?layoutBy(hint.layout).title:hint?.source;
+    const text=[p?.name?names[d.brand]:null,model,d.serial?'#'+d.serial:'本机标识 '+d.id.slice(-4),d.rssi+' dBm'].filter(Boolean).join(' · ');
     const state=link.id===d.id?link.state:'';
     const chip=state==='connected'?(demo?'模拟连接':'已连接'):state==='connecting'?'连接中':p?'已记住':'';
     return listRow('device',d.id,icons[d.brand]||ico('bluetooth'),label,text,chip?`<span class="pill">${chip}</span>`:ico('arrow',17));
@@ -123,16 +176,19 @@ function selectBrand(d){
   sheet('选择训练板',`<div class="list">${brands.filter(b=>!d||b!=='moon').map(b=>listRow(d?'matchBrand':'brand',b,icons[b],names[b],hints[b])).join('')}</div>${d?'<p class="gap">检测到共用的 Aurora 控制盒，不能凭它判断品牌。请先检查墙上标识。此类设备不会自动连接。</p>':''}`);
 }
 function editBoard(brand,opts={}){
-  const p=opts.profile||null, d=opts.device, g=opts.gym, def=p?.layout||g?.layout||'';
-  draft={brand,device:d||null,gym:g||null,profile:p};
+  const d=opts.device, g=opts.gym,hint=modelHint(d),p=opts.profile||null;
+  const def=p?.layout||g?.layout||hint?.layout||'';
+  const match=layouts.filter(l=>l.brand===brand&&acceptsLayout(d,l.id));
+  draft={brand,device:d||null,gym:g||null,profile:p,def};
   let canLink=d?d.brand!=='aurora':!!p?.device&&!p?.ambiguous;
-  const candidates=[...saved.filter(x=>!x.device&&x.brand===brand),...gyms.filter(x=>x.brand===brand)];
+  const candidates=[...saved.filter(x=>!x.device&&x.brand===brand),...gyms.filter(x=>x.brand===brand)].filter(x=>!x.layout||acceptsLayout(d,x.layout));
   draft.choices=candidates;
   let src=g?`<div class="note"><strong>${esc(g.name)}</strong>${esc(g.note)}<br>${button('source','查看资料'+ico('external',14),'text',gyms.indexOf(g))}</div>`:'';
   sheet(names[brand],`<div class="stack">${src}
     ${d?`<div class="card"><div class="spread"><strong>${esc(d.name||'Aurora')}</strong><span class="pill">${demo?'模拟':d.rssi+' dBm'}</span></div><div id="linkInfo" class="gap">${linkInfo(d)}</div></div>`:''}
+    ${identifyBox(hint,match)}
     ${d&&candidates.length?`<label>用岩馆资料预填<select id="matchGym"><option value="">选填，请现场核对</option>${candidates.map((x,i)=>`<option value="${i}">${esc(x.name||layoutBy(x.layout)?.title||names[brand])}</option>`).join('')}</select></label><small id="placeNote"></small>`:''}
-    <label>墙面布局<select id="layout"><option value="">按岩点和尺寸选择</option>${layouts.filter(l=>l.brand===brand).map(l=>`<option value="${l.id}" ${def===l.id?'selected':''}>${l.title}</option>`).join('')}</select></label>
+    <label>墙面布局<select id="layout"><option value="">按岩点和尺寸选择</option>${match.map(l=>`<option value="${l.id}" ${def===l.id?'selected':''}>${l.title}</option>`).join('')}</select></label>
     <p id="layoutHint"></p>
     <div class="row"><label>墙面角度<select id="angle"></select></label>
     <label>岩馆或昵称<input id="alias" maxlength="32" placeholder="选填，例如左侧板" value="${esc(p?.name||g?.name||'')}"></label></div>
@@ -183,6 +239,7 @@ function useBoard(save){
   const l=layoutBy($('#layout').value),angle=Number($('#angle').value);
   if(!l||!l.angles.includes(angle)||l.brand!==draft.brand){toast('请先核对墙面布局');$('#layout').focus();return;}
   const {profile:p,device:d,brand}=draft;
+  if(!acceptsLayout(d,l.id))return toast('这款墙面与蓝牙提示不一致，请重新选板');
   const obj={brand,angle,layout:l.id,name:$('#alias').value.trim().slice(0,32),device:d?.id||p?.device||'',serial:d?.serial||p?.serial||'',ambiguous:d?d.brand==='aurora':!!p?.ambiguous,demo:d?demo:!!p?.demo,auto:$('#auto')?$('#auto').checked:!!p?.auto,key:p?.key||String(Date.now())};
   selected=obj;
   if(!save){Routes.enter(obj);return;}
@@ -237,8 +294,8 @@ function scan(){
   render();
   if(native&&!demo)return Board.scan();
   handleEvent({type:'scan',state:'started'});
-  [['kilter','751737',-47,'Kilter Board#751737@3'],['tension','480221',-61,'Tension Board#480221@3'],['moon','',-68,'MoonBoard']].forEach(([brand,serial,rssi,name],i)=>{
-    testTimers.push(setTimeout(()=>handleEvent({type:'device',id:'demo'+(1001+i),brand,serial,rssi,name}),270+420*i));
+  [['kilter','751737',-47,'Kilter Board#751737@3'],['tension','480221',-61,'Tension Board 2 Mirror#480221@3',['tm','tm8','tm16']],['moon','',-68,'MoonBoard Mini 2025',['mm25']]].forEach(([brand,serial,rssi,name,layouts],i)=>{
+    testTimers.push(setTimeout(()=>handleEvent({type:'device',id:'demo'+(1001+i),brand,serial,rssi,name,layouts}),270+420*i));
   });
   testTimers.push(setTimeout(()=>handleEvent({type:'scan',state:'finished',complete:true,message:'扫描完成'}),1650));
 }
@@ -296,11 +353,11 @@ function help(){
   sheet('在岩馆怎么用',`<div class="stack">
     <div class="note">${native?'前台扫描 8 秒。'+(Board.api()<31?'此版本安卓要求定位权限和定位开关。':'扫描需要附近设备权限。'):'当前是离线预览，模拟设备仅展示操作流程。安卓安装包支持实际蓝牙扫描。'}</div>
     <h3>01　找到灯控盒</h3><p>靠近通电的板，点扫描。多块板时核对编号，信号强弱只用于排序。搜不到时可根据岩点辨认，或按馆名查找。</p>
-    <h3>02　记住眼前这块板</h3><p>点设备，确认布局、角度和昵称。在该页勾选自动连接再保存。下次从图标冷启动时自动扫描，只有这一块已确认的设备在列表中时才会连接。设备地址变化后需要重新关联。打开常用板可以关闭自动连接。</p>
-    <h3>03　离线选线</h3><p>线路页内置三种板的真实 40° 线路。点「下载线路包」可同步对应布局的公开目录，首次下载建议用 Wi-Fi。下载后搜线路名或定线员，按难度和角度筛选。</p>
+    <h3>02　记住眼前这块板</h3><p>已记住的灯控会恢复款式和上次角度。新灯控若在蓝牙名称里标明版本或尺寸，会自动预选或缩小范围。只有品牌和编号时，请按实物确认一次。在该页勾选自动连接再保存。下次从图标冷启动时自动扫描，只有这一块已确认的设备在列表中时才会连接。设备地址变化后需要重新关联。打开常用板可以关闭自动连接。</p>
+    <h3>03　离线选线</h3><p>${native?'安卓完整版内置三种板的 11 个线路包。第一次选墙面时自动解压，之后可离线搜索线路名或定线员，按难度和角度筛选。点「在线更新」可更新当前墙面或一键检查全部线路包。':'网页预览提供 55 条 40° 示例线路。安卓完整版内置 11 个线路包，可离线选线、联网检查更新。'}</p>
     <h3>04　点灯</h3><p>打开线路，选中同一品牌的灯控设备，核对布局和角度，确认墙上无人后再点灯。切换线路和重连不会自动换灯。闲置两分钟或退到后台时断开连接。</p>
     <h3>05　自定义与训练</h3><p>可直接点岩点定线，也可把社区线路复制成自己的版本。先选角色，再点岩点。保存的线路、收藏、设备和训练记录仅存本机，卸载后清除。</p>
-    <small>岩见 0.2.0　·　独立工具。Climb data from Boardsesh。板型及蓝牙协议参考 Boardsesh，遵循 Apache 2.0，版权和变更说明随应用附带。</small></div>`);
+    <small>岩见 0.3.0　·　独立工具。Climb data from Boardsesh。板型及蓝牙协议参考 Boardsesh，遵循 Apache 2.0，版权和变更说明随应用附带。</small></div>`);
 }
 function action(a,v){
   if(a.startsWith('r-'))return Routes.action(a.slice(2),v);
@@ -323,6 +380,13 @@ function action(a,v){
     case 'brand':stop();render();return editBoard(v);
     case 'matchBrand':return editBoard(v,{device:draft.device});
     case 'custom':return selectBrand();
+    case 'quickLayout':{
+      if(modal!=='board'||!draft||!acceptsLayout(draft.device,v)||layoutBy(v)?.brand!==draft.brand)return;
+      $('#layout').value=v;
+      syncLayout(Number($('#angle').value||40));
+      const guide=$('.model-guide');if(guide)guide.open=false;
+      return;
+    }
     case 'remember':return useBoard(true);
     case 'routes':return useBoard(false);
 
@@ -348,7 +412,7 @@ document.addEventListener('change',e=>{
   if(e.target.id==='layout')syncLayout(Number($('#angle').value||40));
   if(e.target.id==='matchGym'){
     const chosen=draft.choices[e.target.value];
-    $('#layout').value=chosen?.layout||draft.profile?.layout||'';
+    $('#layout').value=chosen?.layout||draft.def||'';
     if(chosen&&!chosen.layout)$('#layout').value='';
     $('#alias').value=chosen?.name||draft.profile?.name||'';
     $('#placeNote').textContent=chosen?.note||'';

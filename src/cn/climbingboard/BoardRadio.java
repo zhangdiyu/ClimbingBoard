@@ -28,6 +28,7 @@ import android.provider.Settings;
 import android.util.JsonReader;
 import android.util.JsonToken;
 
+import org.json.JSONArray;
 import org.json.JSONException;
 import org.json.JSONObject;
 
@@ -168,7 +169,9 @@ public final class BoardRadio {
             reader.endArray();
             if (reader.peek() != JsonToken.END_DOCUMENT) throw new IOException();
         }
-        return LightCodec.encode(board, lights, rows == 0 ? 18 : rows);
+        if (rows == 0) rows = 18;
+        if (!board.supportsRows(rows)) throw new IllegalArgumentException("线路行数与 MoonBoard 型号不符，请重新选板");
+        return LightCodec.encode(board, lights, rows);
     }
 
     private static int unsigned(JsonReader reader) throws IOException {
@@ -361,7 +364,7 @@ public final class BoardRadio {
             candidates.put(id, new Candidate(result, match, now));
             int rssi = result.getRssi();
             emit("type", "device", "id", id, "name", match.name, "brand", match.brand,
-                    "rssi", rssi == 127 ? -127 : rssi, "serial", match.serial);
+                    "rssi", rssi == 127 ? -127 : rssi, "serial", match.serial, "layouts", new JSONArray(match.layouts));
         }
 
         void end(String state, String message) {

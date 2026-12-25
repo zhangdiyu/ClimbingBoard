@@ -1,4 +1,4 @@
-ClimbingBoard 0.2.0
+ClimbingBoard 0.3.0
 Portions adapted from Boardsesh and its contributors under Apache License 2.0.
 https://github.com/boardsesh/boardsesh/tree/b06da3ebbd3ab5b7ca2259a87ad2106b6f7e2751
 The Apache license is included as Boardsesh-APACHE-2.0.txt.
@@ -9,6 +9,9 @@ Original material appears under packages/board-constants, packages/shared
 and the mobile BLE discovery logic. See HOLDS.md for the table provenance.
 
 Climb data from Boardsesh. Bundled examples come from the December 24, 2026
-public v1-gzip snapshot catalog. Individual routes are attributed to their
+public v1-gzip snapshot catalog. The APK also includes all 11 public board-snapshot SQLite packages with
+per-package dates in assets/catalog/manifest.json. Data source:
+https://snapshots.boardsesh.com/board-snapshots/v1-gzip/manifest.json
+Individual routes are attributed to their
 setters in the catalog. The app is independent of Boardsesh and the board
 manufacturers. Brand names identify compatible hardware only.

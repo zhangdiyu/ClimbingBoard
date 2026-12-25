@@ -15,3 +15,4 @@ __pycache__/
 .idea/
 .gradle/
 local.properties
+*.sqlite.gz

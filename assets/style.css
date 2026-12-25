@@ -108,3 +108,7 @@ select{overflow:hidden;text-overflow:ellipsis}
 .panel .art{width:44%;right:-2px}
 @media(max-width:375px){.panel .caption{width:62%}.panel h1{font-size:23px}.panel p{font-size:12px}}
 @media(prefers-reduced-motion:reduce){.tick{animation:none}}
+.model-guide summary{cursor:pointer;font-size:14px;font-weight:650;padding:9px 1px}
+.model-guide>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px;margin-top:3px}
+.model-option{flex-direction:column;align-items:start;gap:3px;text-align:left;min-height:64px;background:#ecf1e6;border-radius:11px;padding:8px 10px;line-height:1.25}
+.model-option b{font-size:13px}.model-option small{font-size:11px}

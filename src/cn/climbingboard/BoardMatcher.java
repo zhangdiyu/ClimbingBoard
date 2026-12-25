@@ -2,6 +2,8 @@ package cn.climbingboard;
 
 import java.nio.charset.StandardCharsets;
 import java.security.GeneralSecurityException;
+import java.util.Arrays;
+import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 import java.util.regex.Matcher;
@@ -24,13 +26,17 @@ final class BoardMatcher {
     static final UUID REDBEAR_RX = UUID.fromString("713d0003-503e-4c75-ba94-3148f18d941e");
 
     // @N is the controller protocol level, not the board generation.
-    private static final String SUFFIX = "(?:\\s*#([a-z0-9][a-z0-9-]{0,31}))?(?:@\\d{1,3})?";
-    private static final Pattern WALL = Pattern.compile(
-            "(?i)(kilter|tension)[ -]*board(?:[ -]?[12])?" + SUFFIX);
-    private static final Pattern SHORT = Pattern.compile("(?i)(kilter|tension)" + SUFFIX);
+    private static final Pattern PARTS = Pattern.compile(
+            "(?i)([^#@]+?)(?: *#([a-z0-9][a-z0-9-]{0,31}))?(?:@\\d{1,3})?");
     private static final Pattern MOON = Pattern.compile(
-            "(?i)moon[ -]*board(?:[ -]+(?:mini|standard|pro|[a-z]))?"
-            + "(?:[ #_-]*([a-f\\d]{12}|\\d{4,11})|#([a-z\\d-]{1,32}))?(?:@\\d{1,3})?");
+            "(?:(mini|standard|masters) )?moon ?board ?(mini|standard|masters|pro|[a-z](?= |$))?"
+            + " ?(?:(2016|2017|2019|2020|2024|2025) )?([a-f0-9]{12}|[0-9]{4,11})?");
+    private static final Pattern WALL = Pattern.compile(
+            "(?:(kilter|tension)( ?board)?|tb([12])) ?(.*)");
+    private static final Pattern DIMENSION = Pattern.compile(
+            " ?([0-9]{1,2}) ?(?:['′]|ft)? ?[x×] ?([0-9]{1,2}) ?(?:['′]|ft)?$");
+    private static final Pattern TENSION = Pattern.compile(
+            "(?:(?:tb)?([12]))? ?(mirror|spray|original|full wall)?");
     private static final Pattern OTHER_BOARD = Pattern.compile(
             "(?i)^(?:grasshopper|decoy|so[ -]*ill|touchstone|woods)(?:[ -]*board|\\b)");
     private static final Pattern UNSAFE = Pattern.compile("[\\p{Cntrl}\\p{Cf}\\p{Zl}\\p{Zp}<>]");
@@ -39,10 +45,14 @@ final class BoardMatcher {
     final String brand;
     final String serial;
 
-    private BoardMatcher(String name, String brand, String serial) {
+    // IDs from assets/catalog.js. An empty list means no layout hint.
+    final List<String> layouts;
+
+    private BoardMatcher(String name, String brand, String serial, String... layouts) {
         this.name = name;
         this.brand = brand;
         this.serial = serial == null ? "" : serial;
+        this.layouts = Arrays.asList(layouts);
     }
 
     /** A generic Nordic UART or RedBear service by itself is insufficient. */
@@ -51,18 +61,104 @@ final class BoardMatcher {
         if (name.length() > 128 || UNSAFE.matcher(name).find() || OTHER_BOARD.matcher(name).find()) {
             return null;
         }
-        Matcher moon = MOON.matcher(name);
-        if (moon.matches()) {
-            if (advertisesAurora) return null;  // Conflicting identities
-            return new BoardMatcher(name, "moon", moon.group(1) != null ? moon.group(1) : moon.group(2));
+        Matcher parts = PARTS.matcher(name);
+        if (parts.matches()) {
+            // Strip the serial and protocol suffix before interpreting model tokens.
+            String label = parts.group(1).toLowerCase(Locale.ROOT).replaceAll("[ _-]+", " ").trim();
+            String serial = parts.group(2);
+            Matcher moon = MOON.matcher(label);
+            if (moon.matches()) return advertisesAurora ? null : moon(name, serial, moon);
+            Matcher wall = WALL.matcher(label);
+            if (wall.matches()) return wall(name, serial, wall, advertisesAurora);
         }
-        Matcher wall = WALL.matcher(name);
-        if (!wall.matches()) {
-            if (!advertisesAurora) return null;
-            wall = SHORT.matcher(name);
-            if (!wall.matches()) return new BoardMatcher(name, "aurora", "");
+        return advertisesAurora ? new BoardMatcher(name, "aurora", "") : null;
+    }
+
+    private static BoardMatcher moon(String name, String serial, Matcher match) {
+        if (match.group(1) != null && match.group(2) != null) return null;
+        String type = match.group(1) != null ? match.group(1) : match.group(2);
+        String year = match.group(3);
+        String number = match.group(4);
+        if (year == null && number != null && number.matches("2016|2017|2019|2020|2024|2025")) {
+            year = number;
+        } else if (number != null) {
+            if (serial != null) return null;
+            serial = number;
         }
-        return new BoardMatcher(name, wall.group(1).toLowerCase(Locale.ROOT), wall.group(2));
+        boolean mini = "mini".equals(type);
+        boolean masters = "masters".equals(type);
+        if (year != null) {
+            boolean shortWall = "2020".equals(year) || "2025".equals(year);
+            if ("pro".equals(type) || (mini && !shortWall) || ("standard".equals(type) && shortWall)
+                    || (masters && !"2017".equals(year) && !"2019".equals(year))) return null;
+            return new BoardMatcher(name, "moon", serial, (shortWall ? "mm" : "m") + year.substring(2));
+        }
+        if (mini) return new BoardMatcher(name, "moon", serial, "mm20", "mm25");
+        if (masters) return new BoardMatcher(name, "moon", serial, "m17", "m19");
+        if ("standard".equals(type))
+            return new BoardMatcher(name, "moon", serial, "m16", "m17", "m19", "m24");
+        // Pro remains visible for identification. LightCodec rejects Pro writes.
+        return new BoardMatcher(name, "moon", serial);
+    }
+
+    private static BoardMatcher wall(String name, String serial, Matcher wall, boolean aurora) {
+        String label = wall.group(4);
+        String size = "";
+        Matcher dimensions = DIMENSION.matcher(label);
+        if (dimensions.find()) {
+            size = dimensions.group(1) + "x" + dimensions.group(2);
+            label = label.substring(0, dimensions.start()).trim();
+        }
+        // A short alias such as TB2 can be unrelated hardware. Require a second signal.
+        if (!aurora && wall.group(2) == null && label.isEmpty() && size.isEmpty()) return null;
+        if ("kilter".equals(wall.group(1))) {
+            if (label.isEmpty() || "1".equals(label) || "2".equals(label)) {
+                if (size.isEmpty()) return new BoardMatcher(name, "kilter", serial);
+            } else if (label.matches("home ?wall(?: full ride)?|full ride")) {
+                return size.isEmpty() || "10x12".equals(size)
+                        ? new BoardMatcher(name, "kilter", serial, "kh") : null;
+            } else if (!"original".equals(label)) return null;
+            switch (size) {
+                case "": return new BoardMatcher(name, "kilter", serial, "ko", "k16", "k8", "k14");
+                case "12x12": return new BoardMatcher(name, "kilter", serial, "ko");
+                case "16x12": return new BoardMatcher(name, "kilter", serial, "k16");
+                case "8x12": return new BoardMatcher(name, "kilter", serial, "k8");
+                case "12x14": return new BoardMatcher(name, "kilter", serial, "k14");
+                case "10x12": return label.isEmpty() ? new BoardMatcher(name, "kilter", serial, "kh") : null;
+                default: return null;
+            }
+        }
+        Matcher info = TENSION.matcher(label);
+        if (!info.matches() || (wall.group(3) != null && info.group(1) != null)) return null;
+        String version = wall.group(3) == null ? info.group(1) : wall.group(3);
+        String type = info.group(2);
+        boolean mirror = "mirror".equals(type);
+        boolean spray = "spray".equals(type);
+        if ("1".equals(version) || "original".equals(type) || "full wall".equals(type)) {
+            if ("2".equals(version) || mirror || spray || (!size.isEmpty() && !"8x12".equals(size))) return null;
+            return new BoardMatcher(name, "tension", serial, "t1");
+        }
+        switch (size) {
+            case "":
+                if (mirror) return new BoardMatcher(name, "tension", serial, "tm", "tm8", "tm16");
+                if (spray) return new BoardMatcher(name, "tension", serial, "ts", "ts16");
+                if (version == null) return new BoardMatcher(name, "tension", serial);
+                return new BoardMatcher(name, "tension", serial, "tm", "ts", "tm8", "tm16", "ts16");
+            case "8x12":
+                if (spray) return null;
+                if (!mirror && version == null) return new BoardMatcher(name, "tension", serial, "t1", "tm8");
+                return new BoardMatcher(name, "tension", serial, "tm8");
+            case "12x12":
+            case "16x12":
+                String suffix = "12x12".equals(size) ? "" : "16";
+                if (mirror || spray) return new BoardMatcher(name, "tension", serial, (mirror ? "tm" : "ts") + suffix);
+                return new BoardMatcher(name, "tension", serial, "tm" + suffix, "ts" + suffix);
+            default: return null;
+        }
+    }
+
+    boolean supportsRows(int rows) {
+        return !"moon".equals(brand) || layouts.isEmpty() || rows == (layouts.get(0).startsWith("mm") ? 12 : 18);
     }
 
     static boolean compatible(String brand, UUID service, UUID characteristic, boolean writable) {

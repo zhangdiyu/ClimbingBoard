@@ -3,13 +3,14 @@ on:
   workflow_dispatch:
     inputs:
       download:
-        description: Also exercise the public Kilter catalog download
+        description: Check for updates to all 11 packages after the offline test
         type: boolean
         default: true
   push:
     paths:
       - .github/workflows/android.yml
       - tools/emulator_smoke.py
+      - tools/catalog_bundle.py
       - build.sh
       - AndroidManifest.xml
       - 'assets/**'
@@ -30,6 +31,10 @@ jobs:
       - uses: actions/checkout@v6
         with:
           persist-credentials: false
+      - uses: actions/cache@v5
+        with:
+          path: .build/catalog
+          key: offline-packs-${{ runner.os }}-${{ hashFiles('tools/catalog_bundle.py') }}
       - name: Prepare Android SDK and KVM
         shell: bash
         run: |
@@ -45,8 +50,8 @@ jobs:
       - name: Build and check the Android app
         shell: bash
         run: |
-          bash build.sh
-          test -s out/ClimbingBoard-0.2.0.apk
+          REFRESH_PACKS=1 bash build.sh
+          test -s out/ClimbingBoard-0.3.0.apk
       - name: Exercise the WebView on a new API 35 AVD
         shell: bash
         env:
@@ -87,3 +92,11 @@ jobs:
             tail -n 35 "$RUNNER_TEMP/avd.log"
             exit 1
           }
+      - name: Save Android screenshots
+        if: always()
+        uses: actions/upload-artifact@v6
+        with:
+          name: ClimbingBoard-android-screens
+          path: out/screens/*.png
+          if-no-files-found: warn
+          retention-days: 3

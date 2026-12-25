@@ -38,6 +38,7 @@ final class SnapshotStore {
 
     private static final String BASE="https://snapshots.boardsesh.com/board-snapshots/v1-gzip/";
     private static final long MIB=1024L*1024, MAX_FILE=1024*MIB;
+    private final android.content.res.AssetManager assets;
     private final File root;
     private final Sink sink;
     private final ExecutorService worker=Executors.newSingleThreadExecutor();
@@ -46,6 +47,7 @@ final class SnapshotStore {
     private Future<?> pending;
 
     SnapshotStore(Activity a, Sink sink) {
+        this.assets=a.getAssets();
         this.root=new File(a.getNoBackupFilesDir(),"boardsesh-v1");
         this.sink=sink;
     }
@@ -106,6 +108,20 @@ final class SnapshotStore {
         File local;
         int last=-1;
         long built;
+        JSONArray included;
+        JSONObject baseEntry;
+        int index=-1, updated, currentCount;
+        final JSONArray failures=new JSONArray();
+        String batchPrefix="";
+        int cachedCount() {
+            File[] files=root.listFiles((dir,name)->name.endsWith(".db"));
+            java.util.Set<String> keys=new java.util.HashSet<>();
+            if(files!=null) for(File f:files){
+                int i=f.getName().lastIndexOf('-');
+                if(i>0 && f.length()>0)keys.add(f.getName().substring(0,i));
+            }
+            return keys.size();
+        }
         Job(String text, Job previous) {
             this.text=text;
             if (previous!=null) { this.board=previous.board; this.layout=previous.layout; }
@@ -129,6 +145,12 @@ final class SnapshotStore {
                 JSONObject o=new JSONObject().put("type",type).put("requestId",requestId)
                     .put("ready",ready).put("progress",progress)
                     .put("builtAt",ready ? Instant.ofEpochMilli(built).toString() : "");
+                if (!"progress".equals(type)){
+                    o.put("bundled",baseEntry!=null).put("builtInDate",baseEntry==null?"":baseEntry.optString("builtAt"))
+                     .put("totalCount",included==null?0:included.length()).put("installedCount",cachedCount())
+                     .put("updatedCount",updated).put("unchangedCount",currentCount)
+                     .put("failedCount",failures.length()).put("failures",failures);
+                }
                 if (!message.isEmpty()) o.put("message",message);
                 if (rows!=null) o.put("rows",rows).put("more",more);
                 if (active()) sink.event(o.toString());
@@ -137,7 +159,7 @@ final class SnapshotStore {
         void progress(int value,String msg) {
             if (last==value) return;
             last=value;
-            notifyResult("progress",msg,value,null,false);
+            notifyResult("progress",batchPrefix+msg,index<0?value:(index*100+value)/included.length(),null,false);
         }
         void fail(String message) { notifyResult("error",message,0,null,false); }
 
@@ -162,10 +184,20 @@ final class SnapshotStore {
                     throw new Problem("无法创建本机线路目录");
                 }
                 locate();
+                included=readBundled();
+                baseEntry=select(included);
                 switch (op) {
-                    case "status": notifyResult("status","",local==null?0:100,null,false); break;
+                    case "status":
+                        restore();
+                        notifyResult("status","",local==null?0:100,null,false); break;
                     case "cancel": notifyResult("status","已取消",0,null,false); break;
-                    case "sync": sync(); break;
+                    case "sync":
+                        progress(0,"正在检查线路包");
+                        boolean changed=upgrade(manifest(),baseEntry);
+                        restore();
+                        notifyResult("status",changed?"线路已更新":"本机线路已是最新",100,null,false);
+                        break;
+                    case "syncAll": syncAll(); break;
                     case "list": list(req); break;
                     case "delete":
                         for (File f:versions()) { check(); Files.deleteIfExists(f.toPath()); }
@@ -197,6 +229,7 @@ final class SnapshotStore {
             return files;
         }
         void locate() throws IOException {
+            local=null; built=0;
             String first=prefix();
             // A force-stop can interrupt streaming before finally runs. Only
             // collect this layout's abandoned files, never another active job.
@@ -226,7 +259,7 @@ final class SnapshotStore {
             h.setReadTimeout(30000);
             // Explicit encoding lets us count compressed bytes before decoding.
             h.setRequestProperty("Accept-Encoding","gzip");
-            h.setRequestProperty("User-Agent","ClimbingBoard-Android/0.2");
+            h.setRequestProperty("User-Agent","ClimbingBoard-Android/0.3");
             try {
                 check();
                 int code=h.getResponseCode();
@@ -238,7 +271,7 @@ final class SnapshotStore {
                 throw e;
             }
         }
-        JSONObject manifest() throws IOException, JSONException {
+        JSONArray manifest() throws IOException, JSONException {
             HttpURLConnection h=connect(BASE+"manifest.json");
             ByteArrayOutputStream buf=new ByteArrayOutputStream();
             try (BufferedInputStream raw=new BufferedInputStream(h.getInputStream());
@@ -250,10 +283,24 @@ final class SnapshotStore {
                     if (buf.size()+n>4*MIB) throw new Problem("线路目录体积异常");
                     buf.write(chunk,0,n);
                 }
-            } finally { h.disconnect(); http=null; }
+            } finally { if(h!=null)h.disconnect(); http=null; }
             JSONObject m=new JSONObject(new String(buf.toByteArray(),StandardCharsets.UTF_8));
             if (m.optInt("formatVersion")!=2) throw new Problem("线路目录已升级，请更新应用");
-            JSONArray entries=m.getJSONArray("entries");
+            return m.getJSONArray("entries");
+        }
+        JSONArray readBundled() throws IOException,JSONException {
+            try(InputStream in=assets.open("catalog/manifest.json");
+                ByteArrayOutputStream out=new ByteArrayOutputStream()) {
+                byte[] buf=new byte[8192];
+                for(int n;(n=in.read(buf))!=-1;)out.write(buf,0,n);
+                JSONObject manifest=new JSONObject(out.toString("UTF-8"));
+                JSONArray entries=manifest.getJSONArray("entries");
+                if(manifest.getInt("formatVersion")!=2||entries.length()!=11)
+                    throw new Problem("内置线路目录不完整");
+                return entries;
+            }
+        }
+        JSONObject select(JSONArray entries) throws IOException,JSONException {
             for (int i=0;i<entries.length();i++) {
                 JSONObject e=entries.getJSONObject(i);
                 if (board.equals(e.optString("boardType")) && layout==e.optInt("layoutId")) {
@@ -263,25 +310,60 @@ final class SnapshotStore {
             }
             throw new Problem("暂时没有这个布局的公开线路包");
         }
-        void sync() throws IOException,JSONException {
+        long stamp(JSONObject e) throws JSONException, IOException {
+            long t=Instant.parse(e.getString("builtAt")).toEpochMilli();
+            if(t<1000000000000L||t>9999999999999L)throw new Problem("不支持的快照时间");
+            return t;
+        }
+        void restore() throws IOException,JSONException {
+            long at=stamp(baseEntry);
+            if(local!=null && (built>at || (built==at && local.length()==baseEntry.getLong("uncompressedBytes"))))return;
+            install(baseEntry,true);
+        }
+        boolean upgrade(JSONArray remote,JSONObject original) throws IOException,JSONException {
+            JSONObject candidate=select(remote);
+            long t=stamp(candidate);
+            if(t<=stamp(original)||t<=built)return false;
+            install(candidate,false);
+            return true;
+        }
+        void syncAll() throws IOException,JSONException {
             progress(0,"正在获取公开线路目录");
-            JSONObject entry=manifest();
-            long time=Instant.parse(entry.getString("builtAt")).toEpochMilli();
-            long size=entry.getLong("bytes"), decodedSize=entry.optLong("uncompressedBytes",-1);
-            if (size<1 || size>512*MIB || decodedSize>MAX_FILE || time<1000000000000L || time>9999999999999L)
-                throw new Problem("线路目录信息异常");
-            if (local!=null && (time<built || (time==built && (decodedSize<=0 || local.length()==decodedSize)))) {
-                try {
-                    verify(local);
-                    notifyResult("status","本机线路已是最新",100,null,false);
-                    return;
-                } catch (SQLiteException | Problem damaged) {
-                    // A corrupt copy must not prevent re-downloading the same release.
+            JSONArray remote=manifest();
+            String activeName=board;
+            int activeLayout=layout;
+            try{
+                for(index=0;index<included.length();index++) {
                     check();
-                    if (time<built) throw new Problem("本机线路库异常，在线目录较旧，请稍后重试");
-                    local=null;
+                    JSONObject entry=included.getJSONObject(index);
+                    board=entry.getString("boardType");
+                    layout=entry.getInt("layoutId");
+                    batchPrefix=(index+1)+"/"+included.length()+" · "+board+" "+layout+" · ";
+                    last=-1;
+                    progress(0,"核对版本");
+                    try {
+                        locate();
+                        if(upgrade(remote,entry))updated++;
+                        else currentCount++;
+                    } catch(IOException|JSONException|RuntimeException ex){
+                        check();
+                        failures.put(board+" "+layout+" · "+(ex instanceof Problem?ex.getMessage():"更新未完成，保留原包"));
+                    }
                 }
+            } finally {
+                index=-1;
+                batchPrefix="";
+                board=activeName; layout=activeLayout;
+                locate();
             }
+            check();
+            restore();
+            notifyResult("status","更新 "+updated+" 个，已是最新 "+currentCount+" 个，失败 "+failures.length()+" 个",100,null,false);
+        }
+        void install(JSONObject entry,boolean embedded) throws IOException,JSONException {
+            long time=stamp(entry);
+            long size=entry.getLong(embedded?"assetBytes":"bytes"),decodedSize=entry.getLong("uncompressedBytes");
+            if(size<1||size>512*MIB||decodedSize<1||decodedSize>MAX_FILE) throw new Problem("线路包尺寸异常");
             long freeNeeded=decodedSize>0 ? decodedSize : Math.min(MAX_FILE,size*4);
             if (root.getUsableSpace()<freeNeeded+16*MIB) {
                 throw new Problem("剩余空间不足，请预留至少 "+(freeNeeded/MIB+17)+" MB");
@@ -289,7 +371,9 @@ final class SnapshotStore {
             check();
             File tmp=File.createTempFile(prefix(),".part",root);
             try {
-                download(entry.getString("url"),size,decodedSize,tmp);
+                String asset=embedded?entry.getString("asset"):null;
+                if(embedded&&!asset.equals(board+"-"+layout+".sqlite.gz"))throw new Problem("内置文件名无效");
+                download(embedded?asset:entry.getString("url"),size,decodedSize,tmp,embedded);
                 progress(97,"正在校验线路库");
                 verify(tmp);
                 check();
@@ -302,12 +386,12 @@ final class SnapshotStore {
                     long old=Long.parseLong(f.getName().substring(prefix().length(),prefix().length()+13));
                     if (old<time) f.delete();
                 }
-                notifyResult("status","线路已存到本机",100,null,false);
+
             } finally { tmp.delete(); }
         }
-        void download(String address,long size,long decodedSize,File tmp) throws IOException {
-            HttpURLConnection h=connect(address);
-            try (Counter count=new Counter(h.getInputStream());
+        void download(String address,long size,long decodedSize,File tmp,boolean embedded) throws IOException {
+            HttpURLConnection h=embedded?null:connect(address);
+            try (Counter count=new Counter(embedded?assets.open("catalog/"+address):h.getInputStream());
                  BufferedInputStream raw=new BufferedInputStream(count,65536);
                  InputStream in=decoded(raw);
                  FileOutputStream file=new FileOutputStream(tmp);
@@ -322,14 +406,14 @@ final class SnapshotStore {
                         throw new Problem("线路包体积与目录不符");
                     out.write(chunk,0,n);
                     int percent=(int)Math.min(96,1+count.bytes*95/size);
-                    if (percent!=last) progress(percent,"正在下载线路包 · "+Math.max(1,(size+MIB-1)/MIB)+" MB");
+                    if (percent!=last) progress(percent,(embedded?"首次展开内置包 · ":"正在下载线路包 · ")+Math.max(1,(size+MIB-1)/MIB)+" MB");
                 }
                 out.flush();
                 file.getFD().sync();
                 if ((count.bytes!=size && !(decodedSize>0 && count.bytes==decodedSize && count.bytes==written)) ||
                     (decodedSize>0 && decodedSize!=written))
                     throw new Problem("下载不完整，请重新下载");
-            } finally { h.disconnect(); http=null; }
+            } finally { if(h!=null)h.disconnect(); http=null; }
         }
         void verify(File f) throws IOException {
             check();

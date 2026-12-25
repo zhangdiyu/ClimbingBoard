@@ -22,6 +22,9 @@ const available=native&&typeof window.Board.catalog==='function';
 function read(k,d){try{return JSON.parse(localStorage.getItem(k))??d;}catch(_){return d;}}
 function write(k,d){try{localStorage.setItem(k,JSON.stringify(d));return true;}catch(_){toast('未能保存，请检查存储空间');return false;}}
 let p=null,w=null,stage='list',section='public',pool=[],rows=[],offline=false,stamp='',flight='',count=0,more=false,err='',syncText='',progress=0,offset=0,requestId=0,filterTimer;
+let packs={},notice=null,deferredSearch=false;
+const updating=()=>flight==='sync'||flight==='syncAll';
+const busy=()=>!!flight&&flight!=='list';
 let q='',grade='',sort='popular',focus=null,picks=[],edit=null,history=[],brush='start',zoom=1,mirrored=false,sending=false,sentMsg='',radioId='',listY=0;
 let stored=read(key,[]);if(!Array.isArray(stored))stored=[];
 function remember(next){if(!write(key,next))return false;stored=next;return true;}
@@ -65,8 +68,11 @@ function request(op){
 function search(append=false){
   clearTimeout(filterTimer);
   if(!append)offset=0;
-  if(section==='public'&&offline&&flight!=='sync'){
-    if(!append)rows=[];
+  // Android handles one request at a time. Never let typing cancel a package install.
+  deferredSearch=section==='public'&&offline&&busy();
+  if(section==='public'&&offline){
+    if(deferredSearch){updateList();return;}
+    if(!append){rows=[];more=false;}
     request('list');
   }else loadLocal();
   updateList();
@@ -74,10 +80,24 @@ function search(append=false){
 window.catalogEvent=raw=>{
   const e=JSON.parse(raw);if(e.requestId!==requestId||!p)return;
   const op=flight;
-  if(e.type==='progress'){syncText=e.message||'同步中';progress=e.progress;updateHeader();return;}
+  for(const field of ['bundled','builtInDate','installedCount','totalCount']){
+    if(e[field]!=null)packs[field]=e[field];
+  }
+  if(e.type==='progress'){
+    syncText=e.message||syncText;progress=Math.max(0,Math.min(100,Number(e.progress)||0));
+    updateHeader();return;
+  }
   flight='';
   offline=!!e.ready;stamp=(e.builtAt||'').slice(0,10);
-  if(e.type==='error'){err=e.message||'无法载入线路包';if(!offline||op==='list')loadLocal();}
+  if(e.type==='error'){
+    if(op==='list'){
+      err=e.message||'无法查询线路';more=false;
+    }else{
+      const title=op==='sync'||op==='syncAll'?'在线更新失败':op==='delete'?'清除失败':'无法打开线路包';
+      notice={warning:true,title,text:e.message||'请稍后重试'};
+      if(section==='public')search();
+    }
+  }
   if(e.type==='list'&&section==='public'){
     const parsed=e.rows.filter(r=>w.parse(r.frames));
     rows=offset?rows.concat(parsed):parsed;
@@ -86,15 +106,58 @@ window.catalogEvent=raw=>{
   }
   if(e.type==='status'){
     count=0;
-    if(e.message&&tab==='routes')toast(e.message);
+    if(op==='syncAll'){
+      notice={warning:!!e.failedCount,title:e.failedCount?'部分线路包更新失败':'全部检查完成',
+        text:e.message||'',failures:e.failures};
+    }else if(op==='sync')notice={title:'当前线路包检查完成',text:e.message||''};
+    else if(op==='delete')notice={title:'已清除当前缓存',text:packs.bundled?'仍可离线打开内置包。':'收藏和训练记录已保留。'};
+    else if(e.message&&tab==='routes')toast(e.message);
     if(section==='public')search();
   }
   updateHeader();updateList();
 };
 function topInfo(){
-  if(!available)return '<span>40° 内置社区线路 · 安卓版可下载更多</span>';
-  if(flight==='sync')return `<span>${esc(syncText)} ${progress}%</span>${btn('cancel','取消下载','text')}`;
-  return `<span>${offline?'已离线 · '+esc(stamp):'内置 40° 线路 · 建议 Wi-Fi'}</span>${btn('sync',offline?'更新线路包':'下载线路包','text')}${offline?btn('removeDb',ico('trash',16),'text'):''}`;
+  if(!available)return '<div class="spread sync-strip">网页预览 · 55 条 40° 示例线路 · 不支持在线更新</div>';
+  if(busy()){
+    const cancel=updating()?'取消更新':flight==='status'?'取消':'';
+    return `<div class="spread sync-strip">
+      <span class="grow" role="status">${esc(syncText)}${cancel?' · '+progress+'%':''}</span>
+      ${cancel?btn('cancel',cancel,'text'):''}</div>
+      ${cancel?`<progress max="100" value="${progress}" aria-label="线路包进度"></progress>`:''}`;
+  }
+  const state=offline?`<span class="ready">已离线${stamp?' · '+esc(stamp):''}</span>`:
+    packs.bundled?btn('status','打开内置包','text'):'<span>40° 示例 · 可在线获取线路包</span>';
+  return `<div class="spread sync-strip">${state}${btn('updates',ico('refresh',16)+'在线更新','text')}</div>
+    ${notice?`<div class="pack-notice ${notice.warning?'hint':'note'}" role="status">
+      <div class="grow">${esc(notice.title)}${notice.text?' · '+esc(notice.text):''}
+      ${notice.failures?.length?`<details><summary>查看未更新的线路包</summary>${notice.failures.map(f=>`<small>${esc(f)}</small>`).join('')}</details>`:''}</div>
+      <button data-act="r-dismiss" aria-label="关闭提示">${ico('x',16)}</button></div>`:''}`;
+}
+function managePacks(){
+  if(!available||busy())return;
+  const n=packs.totalCount||11,date=(packs.builtInDate||'').slice(0,10);
+  sheet('线路包管理',`<div class="stack">
+    <div class="pack-summary">
+      <div class="spread"><strong>${packs.bundled?'已内置 '+n+' 个线路包':'共 '+n+' 个线路包'}</strong>
+        <span class="pill">已展开 ${packs.installedCount||0} 个</span></div>
+      <p>${packs.bundled?'首次打开墙面时自动解压，无需联网。':'可联网获取下方所选墙面的线路包。'}</p>
+    </div>
+    <div class="pack-current">
+      <strong>${esc(names[p.brand])} · ${esc(layoutBy(p.layout).title)}</strong>
+      <small>${offline?'当前版本 '+esc(stamp):'当前未展开'}${date?'　内置版本 '+esc(date):''}</small>
+    </div>
+    <p>从 Boardsesh 检查最新公开线路，只下载有变化的线路包。建议连接 Wi-Fi。</p>
+    ${btn('syncAll',ico('refresh',18)+'一键更新全部','btn')}
+    ${btn('sync','仅更新当前线路包')}
+    ${offline?btn('removeDb','清除当前缓存','text'):''}
+  </div>`,'packs');
+}
+function startPack(op){
+  if(!available||(busy()&&op!=='cancel'))return;
+  closeSheet();notice=null;progress=0;
+  syncText={status:'正在打开本机线路包',sync:'正在检查当前线路包',syncAll:'正在检查全部线路包',
+    cancel:'正在取消…',delete:'正在清除缓存…'}[op];
+  request(op);updateHeader();
 }
 function updateHeader(){
   if(tab!=='routes'||stage!=='list')return;
@@ -114,8 +177,10 @@ function enter(profile){
   if(p&&(profile.layout!==p.layout||!sameDevice(profile,p)))radioId='';
   p={...profile};w=WALLS[p.layout];selected=p;write(lastKey,{layout:p.layout,angle:p.angle,brand:p.brand});
   tab='routes';stage='list';section='public';focus=edit=null;offline=more=false;err=flight=stamp=q=grade='';sort='popular';offset=count=0;
-  closeSheet();stop();loadLocal();render();window.scrollTo(0,0);
-  if(available)request('status');
+  packs={};notice=null;deferredSearch=false;
+  closeSheet();stop();loadLocal();
+  if(available)startPack('status');
+  render();window.scrollTo(0,0);
 }
 function resume(){
   if(tab==='routes')return;
@@ -127,9 +192,12 @@ function gradeOptions(value,all=true){
   return option('',all?'所有难度':'未定级',!value)+Array.from({length:17},(_,i)=>option('V'+i,'V'+i,'V'+i===value)).join('');
 }
 function listHtml(){
-  const warn=err?`<div class="hint gap">${esc(err)}${offline&&flight!=='sync'?btn('retry','重新查询','text'):''}</div>`:'';
+  if(deferredSearch&&busy())return '<div class="empty">线路包准备好后会自动筛选。</div>';
+  const warn=err&&section==='public'?`<div class="hint gap">${esc(err)}${offline?btn('retry','重新查询','text'):''}</div>`:'';
   if(flight==='list'&&rows.length===0&&section==='public')return '<div class="empty">正在本机筛选线路…</div>';
-  const empty=section==='public'?(!offline&&p.angle!==40?'此角度需要先下载线路包':'这个条件下没有匹配的线路'):section==='mine'?'还没有自己的线路':'还没有收藏线路';
+  if(!rows.length&&warn)return warn;
+  if(!rows.length&&section==='public'&&busy())return '<div class="empty">正在准备线路…</div>';
+  const empty=section==='public'?(!offline&&p.angle!==40?'示例线路仅适用于 40°':'这个条件下没有匹配的线路'):section==='mine'?'还没有自己的线路':'还没有收藏线路';
   const shown=rows.length&&section==='public'&&offline&&flight!=='list'&&!err?
     '<small class="route-total">已显示 '+rows.length+' 条'+(more?' · 滑到底部可加载更多':'')+'</small>':'';
   return warn+shown+`<div class="stack gap">${rows.map((r,i)=>{
@@ -145,7 +213,7 @@ function view(){
   if(stage!=='list')return detail();
   return `<div class="spread"><h1>线路库</h1>${btn('new',ico('plus',17)+'自定义','compact')}</div>
   <button class="board-select gap" data-act="r-pick">${icons[p.brand]}<span class="grow"><strong>${names[p.brand]}</strong><small>${layoutBy(p.layout).title}</small></span><b>${p.angle}°</b>${ico('arrow',16)}</button>
-  <div id="catalogSync" class="spread">${topInfo()}</div>
+  <div id="catalogSync">${topInfo()}</div>
   <div class="chips">${[['public','社区'],['fav','收藏'],['mine','我的线路']].map(([s,t])=>btn('section',t,section===s?'on':'',s)).join('')}</div>
   <div class="search gap">${ico('search',19)}<input type="search" maxlength="70" id="routeQ" value="${esc(q)}" placeholder="搜线路名或定线员" aria-label="搜线路名或定线员"></div>
   <div class="row routeFilters"><select id="diff" aria-label="难度">${gradeOptions(grade)}</select><select id="ranking" aria-label="排序">${[['popular','最多人爬'],['rating','评分最高'],['new','最近发布']].map(([s,t])=>option(s,t,sort===s)).join('')}</select></div>
@@ -155,7 +223,7 @@ function pick(){
   sheet('选择墙面',`<div class="stack"><label>品牌<select id="rbrand">${brands.map(b=>option(b,names[b],b===p.brand)).join('')}</select></label>
     <label>布局<select id="rlayout"></select></label><p id="rnote"></p>
     <label>角度<select id="rangle"></select></label>
-    ${flight==='sync'?'<div class="hint">切换板型会取消进行中的下载。</div>':''}
+    ${updating()?'<div class="hint">切换墙面会停止本次更新，已更新的线路包会保留。</div>':''}
     ${btn('set','使用这个布局','btn')}</div>`);
   pickerLayout();
 }
@@ -281,7 +349,7 @@ function holdNavigation(t){
 }
 function radioMatches(d){
   if(!p||!d||d.brand!==p.brand||Boolean(d.id.startsWith('demo'))!==demo)return false;
-  if(p.device&&p.device!==d.id)return false;
+  if(!acceptsLayout(d,p.layout)||p.device&&p.device!==d.id)return false;
   const storedDevice=saved.find(s=>s.device===d.id&&Boolean(s.demo)===demo);
   if(storedDevice&&(storedDevice.layout!==p.layout||storedDevice.brand!==p.brand||(storedDevice.serial&&storedDevice.serial!==d.serial)))return false;
   return !p.serial||p.serial===d.serial;
@@ -289,11 +357,13 @@ function radioMatches(d){
 function canLight(){return link.state==='connected'&&link.id===(radioId||p.device)&&radioMatches(devices[link.id]);}
 function candidates(){
   const ds=Object.values(devices).filter(radioMatches);
+  const different=Object.values(devices).filter(d=>d.brand===p.brand&&!acceptsLayout(d,p.layout));
   const scanning=['started','requesting'].includes(scanState);
   const status=link.state==='connecting'?'正在连接…':link.state==='error'?link.message:scanning?'扫描中…':scanState==='error'?scanMessage:ds.length?'选择面前的灯控盒，核对设备编号。':'未发现匹配的灯控盒。请核对板型、权限和电源。';
   return `<div class="stack"><div class="note">${esc(names[p.brand])} · ${esc(layoutBy(p.layout).title)} · ${p.angle}°<br>${esc(status)}</div>
     ${ds.map(d=>listRow('r-connect',d.id,ico('bluetooth',20),(demo?'模拟 · ':'')+(d.name||names[d.brand]),d.rssi+' dBm · '+(d.serial||d.id.slice(-4)))).join('')}
-    ${p.device&&!ds.length&&!scanning?button('tab','返回找板，重新关联设备','minor','home'):''}
+    ${different.length&&!ds.length?'<p class="hint">附近灯控与当前款式不符，已暂停点灯。'+esc(different.map(d=>boardHints(d).map(id=>layoutBy(id).title).join(' / ')).join('、'))+'</p>':''}
+    ${(p.device||different.length)&&!ds.length&&!scanning?button('tab','返回找板，重新关联设备','minor','home'):''}
     ${!scanning?btn('rescan',demo?'模拟扫描':'重新扫描'):''}${native&&scanState==='error'?button('settings','系统权限设置','minor','app'):''}</div>`;
 }
 function showRadio(rescan=false){
@@ -346,10 +416,14 @@ function action(a,v){
       if(id!==p.layout)release();
       return enter({...((id===p.layout)?p:{}),brand,layout:id,angle:Number($('#rangle').value)});
     }
-    case 'sync':case 'cancel':case 'deleteDb':
-      closeSheet();syncText='读取公开目录';progress=0;
-      if(available){request(a==='deleteDb'?'delete':a);updateHeader();}return;
-    case 'removeDb':return sheet('清除本地线路包？',`<div class="stack"><p>同一布局的不同尺寸共用这个下载包。收藏、自定义线路和训练记录会保留。</p>${btn('deleteDb','确认清除','danger')+button('close','取消')}</div>`);
+    case 'updates':return managePacks();
+    case 'dismiss':notice=null;return updateHeader();
+    case 'sync':case 'syncAll':case 'status':case 'cancel':return startPack(a);
+    case 'deleteDb':return startPack('delete');
+    case 'removeDb':return sheet('清除当前缓存？',`<div class="stack">
+      <p>同一布局的不同尺寸共用这份缓存。清除后会移除已解压的数据和在线更新，保留收藏、自定线路及训练记录。</p>
+      <p class="hint">${packs.bundled?'下次打开时将恢复安装包内的版本。':'再次使用时需要联网下载。'}</p>
+      ${btn('deleteDb','确认清除','danger')+button('close','取消')}</div>`);
     case 'section':section=v;offset=count=0;q=grade='';search();return render();
     case 'retry':return search();
     case 'more':if(!flight){offset+=30;search(true);}return;
