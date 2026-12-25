@@ -1,3 +1,5 @@
+![岩见 ClimbingBoard，离线选线、蓝牙点灯与自定义线路](docs/images/cover.jpg)
+
 # 岩见 · ClimbingBoard
 
 一个中文 Android 爬板应用。选 Kilter Board、Tension Board 或 MoonBoard，在同一个应用里找线、看岩点、定线、连接灯控和记录训练。无需登录，也无需安装三款品牌应用。
