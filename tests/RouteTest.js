@@ -75,6 +75,28 @@ assert.match(c.fields.routeRows.html,/&lt;a&gt;OK/);assert.match(c.fields.routeR
 c.click('r-more');assert.equal(c.calls.at(-1)[1].offset,30);
 c.click('r-section','mine');event({type:'list',ready:true,rows:[row]});
 assert.doesNotMatch(c.fields.routeRows.html,/Floats Your Boat/);
+// Two identical walls must never share a device selection.
+const twin=setup(),other={...one,id:'def',serial:'005',name:'Kilter Board#005@3'};
+twin.click('scan');twin.send(start);twin.send(one);twin.send(other);twin.send(end);
+function selectWall(id,action){
+  twin.click('device',id);
+  twin.fields.layout.value='ko';twin.fire('change',{target:twin.fields.layout});
+  twin.click(action);
+}
+selectWall('abc','routes');
+twin.send({type:'link',state:'connected',id:'abc'});
+twin.click('r-view','0');twin.click('r-light');assert.equal(twin.run('modal'),'confirmLight');
+twin.click('close');twin.click('tab','home');selectWall('def','remember');
+twin.click('tab','routes');twin.click('r-view','0');twin.click('r-light');
+assert.equal(twin.run('modal'),'lampPicker');assert.match(twin.fields.sheet.html,/#005/);
+twin.click('r-send','abc');assert.equal(light(twin).length,0);
+const simulatedOnly=setup([{demo:true,brand:'kilter',device:'demo1001',layout:'ko',angle:40}]);
+assert.equal(simulatedOnly.ctx.currentProfile(),null);
+const paired=setup();paired.click('scan');paired.send(start);paired.send(one);paired.send(end);
+paired.click('connect','abc');paired.send({type:'link',state:'connected',id:'abc'});
+paired.click('tab','routes');paired.click('r-view','0');paired.click('r-light');paired.click('r-connect','abc');
+assert.equal(paired.run('modal'),'');assert.equal(paired.calls.filter(x=>x[0]==='connect').length,1);
+assert.equal(light(paired).length,0);
 const demo=setup([],true);
 demo.click('tab','routes');demo.click('r-view','0');demo.click('r-light');demo.advance();
 demo.click('r-connect','demo1001');demo.click('r-send','demo1001');assert.equal(demo.calls.length,0);

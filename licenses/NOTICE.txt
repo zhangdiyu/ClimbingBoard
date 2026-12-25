@@ -1,0 +1,14 @@
+ClimbingBoard 0.2.0
+Portions adapted from Boardsesh and its contributors under Apache License 2.0.
+https://github.com/boardsesh/boardsesh/tree/b06da3ebbd3ab5b7ca2259a87ad2106b6f7e2751
+The Apache license is included as Boardsesh-APACHE-2.0.txt.
+Adaptations include a compressed selection of placement and LED tables for
+17 board configurations, a strict single-frame parser, board-specific grade
+labels, Android controller matching and Java encoders with address validation.
+Original material appears under packages/board-constants, packages/shared
+and the mobile BLE discovery logic. See HOLDS.md for the table provenance.
+
+Climb data from Boardsesh. Bundled examples come from the December 24, 2026
+public v1-gzip snapshot catalog. Individual routes are attributed to their
+setters in the catalog. The app is independent of Boardsesh and the board
+manufacturers. Brand names identify compatible hardware only.
