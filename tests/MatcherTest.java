@@ -1,6 +1,7 @@
 package cn.climbingboard;
 
 import java.util.UUID;
+import java.util.Arrays;
 
 /** Offline regression cases, no Android device, Bluetooth or network required. */
 public final class MatcherTest {
@@ -21,7 +22,42 @@ public final class MatcherTest {
         check(BoardMatcher.identify(name, aurora) == null, "Unexpected board " + name);
     }
 
+    private static void verify(String label, String brand, String serial, String... layouts) {
+        BoardMatcher m = BoardMatcher.identify(label, false);
+        check(m != null && brand.equals(m.brand) && serial.equals(m.serial)
+                && m.layouts.equals(Arrays.asList(layouts)), "Wrong layout for " + label);
+    }
+
     public static void main(String[] args) {
+        verify("MoonBoard Mini 2025","moon","","mm25");
+        verify("MoonBoard Mini 2020","moon","","mm20");
+        verify("MoonBoard Mini","moon","","mm20","mm25");
+        verify("MoonBoard Masters 2017#2034","moon","2034","m17");
+        verify("MoonBoard 2016","moon","","m16");
+        verify("MoonBoard 2019","moon","","m19");
+        verify("MoonBoard 2024","moon","","m24");
+        verify("MoonBoard#2024","moon","2024");
+        verify("Tension Board#480221@3","tension","480221");
+        verify("Tension Board 2 Mirror#480221@3","tension","480221","tm","tm8","tm16");
+        verify("Tension Board 2 Mirror 12x12","tension","","tm");
+        verify("Tension Board 2 Spray 16x12","tension","","ts16");
+        verify("Tension Board 2 Mirror 16x12","tension","","tm16");
+        verify("Tension Board 2 Spray 12x12","tension","","ts");
+        verify("Tension Board 2 Mirror 8x12","tension","","tm8");
+        verify("Tension Board 1","tension","","t1");
+        verify("Kilter Board#751737@3","kilter","751737");
+        verify("Kilter Board 8x12#A-2@3","kilter","A-2","k8");
+        verify("Kilter Board Original 12×12","kilter","","ko");
+        verify("Kilter Board Original 16x12","kilter","","k16");
+        verify("Kilter Board Original 12x14","kilter","","k14");
+        verify("Kilter Board Homewall 10x12","kilter","","kh");
+        BoardMatcher mini=BoardMatcher.identify("MoonBoard Mini 2025",false);
+        BoardMatcher standard=BoardMatcher.identify("MoonBoard Standard",false);
+        check(mini.supportsRows(12)&&!mini.supportsRows(18),"mini row count");
+        check(!standard.supportsRows(12)&&standard.supportsRows(18),"standard row count");
+        reject("MoonBoard Mini 2019",false);
+        reject("Tension Board 1 Spray",true);
+        reject("Kilter Board Homewall 16x12",true);
         match("Kilter Board#751737@3", true, "kilter", "751737");
         match("Tension Board#480221@3", false, "tension", "480221");
         match("Tension Board 2#A-123@2", true, "tension", "A-123");
